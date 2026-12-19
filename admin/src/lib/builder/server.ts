@@ -1,3 +1,4 @@
+import { headerContactHref } from "./header-contacts";
 import "server-only";
 import { FONT_PAIR_IDS } from "./font-pairs";
 import {
@@ -211,6 +212,7 @@ const schema = z.object({
     )
     .max(20),
   layout: z.object({
+    contacts: z.array(z.object({icon:z.enum(["send","message","phone","link","mail","globe","camera","users","play","business","location","arrow","support","mobile"]).optional(),id:z.string().min(1).max(100),type:z.enum(["telegram","whatsapp","phone","link"]),value:z.string().trim().max(500),label:z.string().trim().max(80),display:z.enum(["icon","text","both"])})).max(6).refine(items=>items.every(c=>!c.value||!!headerContactHref(c)),"Check header contact addresses.").optional(),
     header: section,
     footer: section,
     // Multilingual websites keep one set of menus per language (each menu shows on its language's pages).
@@ -352,6 +354,7 @@ const schema = z.object({
       radius: z.number().int().min(0).max(40).optional(),
       spacing: z.enum(SPACINGS).optional(),
       buttons: z.enum(BUTTON_SHAPES).optional(),
+      buttonRadius: z.number().int().min(0).max(100).optional(),
       // Button colour, look and hover motion; heading size; content width (merged from origin/main Site design).
       buttonColor: z.union([z.literal(""), z.string().regex(/^#[0-9a-f]{6}$/i)]).optional(),
       buttonStyle: z.enum(BUTTON_STYLES).optional(),
@@ -790,8 +793,9 @@ export function assertSameOrigin(request: Request) {
   const origin = request.headers.get("origin");
   if (
     origin &&
-    new URL(origin).host !==
-      (request.headers.get("host") || new URL(request.url).host)
+    (origin === "null" ||
+      URL.parse(origin)?.host !==
+        (request.headers.get("host") || new URL(request.url).host))
   )
     throw new StoreError("Invalid origin.", 403);
 }

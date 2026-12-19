@@ -148,7 +148,9 @@ export interface Brand {
   containerWidth?: 1440 | 1600 | 1820 | 1920;
   density?: "compact" | "standard" | "spacious";
 }
+export interface HeaderContact { icon?:string; id:string; type:"telegram"|"whatsapp"|"phone"|"link"; value:string; label:string; display:"icon"|"text"|"both"; }
 export interface Layout {
+  contacts?: HeaderContact[];
   header: Section;
   footer: Section;
   headerMenus: string[];
@@ -215,6 +217,8 @@ export interface CatalogSettings {
 }
 
 export interface Project {
+  // Public projection of operational settings, not editable through the project API.
+  commerce?:import("./commerce-settings").CommerceSettings;
   formDefinitions?: CmsForm[];
   services?: CmsService[];
   // Shop cart look (cart.tsx): layout of the cart window and the header cart button. The cart
