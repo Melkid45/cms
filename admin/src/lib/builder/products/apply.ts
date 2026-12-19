@@ -102,6 +102,9 @@ export function applyCatalog(
     return project;
   const { settings } = catalog;
   const fmt = (n: number) => formatPrice(n, settings.priceFormat);
+  // Instant checkout popup (store.checkout = "popup"): there is no cart, so the website's own
+  // order button text and link stay (e.g. "Pasūtīt"); cart-widgets.ts opens the popup from them.
+  const popup = project.store?.checkout === "popup";
   const pages = project.pages.slice();
   const index = new Map(pages.map((p, i) => [p.id, i]));
   const byId = (id: string | undefined) =>
@@ -154,6 +157,7 @@ export function applyCatalog(
             text,
             fmt,
             settings.includedLabel[locale],
+            popup,
           ),
         };
         owned.set(bound.id, product);
@@ -181,6 +185,7 @@ export function applyCatalog(
         text,
         fmt,
         settings.includedLabel[locale],
+        popup,
       );
       const page: CmsPage = {
         id,
@@ -240,14 +245,14 @@ export function applyCatalog(
       p.variants?.filter((v) => !v.hidden).map((v) => v.price) || [];
     set(15, prices.length ? `From ${fmt(Math.min(...prices))}` : fmt(p.price));
     set(16, !p.variants?.length && p.oldPrice ? fmt(p.oldPrice) : "");
-    set(
-      17,
+    const soldOut =
       p.stock === "out_of_stock" ||
-        (p.stock !== "to_order" && availableQty(p) === 0)
-        ? "Out of stock"
-        : "Add to bag",
-    );
-    set(18, url);
+      (p.stock !== "to_order" && availableQty(p) === 0);
+    // Popup checkout keeps the card's own button text and link unless the product is sold out.
+    if (!popup || soldOut || !v[fields[17]]) {
+      set(17, soldOut ? "Out of stock" : "Add to bag");
+      set(18, url);
+    }
     if (p.variants?.length) {
       set(17, "Choose options");
       set(18, url);
@@ -437,6 +442,7 @@ function productSnapshot(
   t: ProductText,
   fmt: (n: number) => string,
   included = "",
+  popup = false,
 ): PageSnapshot {
   const block = snapshot.sections.find((s) => s.variant === PRODUCT_BLOCK);
   const oldMain = block?.values["image-1"] || "";
@@ -501,13 +507,15 @@ function productSnapshot(
           v[`url-${2 + (i - 40) / 2}`] = "";
         }
       }
-      v["text-50"] =
-        locale === "ru"
-          ? "В корзину"
-          : locale === "lv"
-            ? "Pievienot grozam"
-            : "Add to bag";
-      v["url-6"] = "#cart";
+      if (!popup || !v["text-50"]) {
+        v["text-50"] =
+          locale === "ru"
+            ? "В корзину"
+            : locale === "lv"
+              ? "Pievienot grozam"
+              : "Add to bag";
+        v["url-6"] = "#cart";
+      }
       if (!t.specs.length) v["heading-3"] = "";
       v["text-48"] = t.priceNote;
       v["heading-2"] = fmt(firstVariant?.price ?? product.price);

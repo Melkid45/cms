@@ -220,9 +220,17 @@ export function SectionRenderer({
     }
     // Shop header has a real language switcher; decorative EN/currency badges
     // from the static demo are not website controls.
+    // Exception: the "EUR €" pill of a shop with the instant checkout popup is the display
+    // currency switcher (cart-widgets.ts → mountCurrency), as on Zcena.
     if (
       section.variant === "header-v20" &&
-      node.attrs?.class?.split(" ").includes("site-header__pill")
+      node.attrs?.class?.split(" ").includes("site-header__pill") &&
+      !(
+        project.store?.checkout === "popup" &&
+        node.children?.some(
+          (c) => c.field && /^EUR\s*€$/.test((values[c.field] || "").trim()),
+        )
+      )
     )
       return null;
     const rewriteId = (value: string) => `${suffix}${instance}-${value}`;
