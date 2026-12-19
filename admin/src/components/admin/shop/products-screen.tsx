@@ -12,6 +12,7 @@ import {
   Pencil,
   Plus,
   Search,
+  Sparkles,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -27,6 +28,11 @@ import {
   useCatalog,
 } from "@/components/admin/catalog/use-catalog";
 import {
+  AiPhotoWidget,
+  useAiPhotos,
+  widgetProduct,
+} from "@/components/admin/catalog/ai-photos";
+import {
   availableQty,
   productName,
   STOCK,
@@ -37,12 +43,18 @@ import {
 
 // Products of the selected website. Price, stock and visibility change right in the list;
 // the website's product pages, catalogue grid and cards follow on the next page load.
-type Panel = "" | "import";
+type Panel = "" | "import" | "ai";
 const field =
   "h-8 rounded-md bg-neutral-100 px-2 text-sm outline-none focus:bg-white focus:ring-2 focus:ring-neutral-300";
 export default function CatalogPage() {
   const router=useRouter();
   const { data, setData, error, setError, reload } = useCatalog();
+  // AI photos (Generate Any Tool): shown only when GAT_API_URL + GAT_KEY_<SITE> are set.
+  const aiApi = useAiPhotos();
+  // Snapshot of the products when the panel opens: applied photos update the list, not the widget.
+  const [aiProducts, setAiProducts] = useState<
+    ReturnType<typeof widgetProduct>[]
+  >([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [bulkCategory, setBulkCategory] = useState("");
   const [query, setQuery] = useState(""),
@@ -227,6 +239,20 @@ export default function CatalogPage() {
         <div className="ml-auto flex flex-wrap items-center gap-2.5">
           {
             <div className="flex flex-wrap gap-2">
+              {aiApi && (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setAiProducts(
+                      shown.slice(0, 200).map((p) => widgetProduct(p, locale)),
+                    );
+                    setPanel(panel === "ai" ? "" : "ai");
+                  }}
+                >
+                  <Sparkles />
+                  AI photos
+                </Button>
+              )}
               <Button
                 variant="outline"
                 onClick={() => setPanel(panel === "import" ? "" : "import")}
@@ -255,6 +281,31 @@ export default function CatalogPage() {
         </div>
       }
     >
+      {data && aiApi && panel === "ai" && (
+        <section className="mb-6 rounded-xl bg-white p-6 shadow-sm">
+          <div className="mb-3 flex items-start justify-between gap-4">
+            <div>
+              <h3 className="text-sm font-medium">
+                AI photos for {aiProducts.length} products
+              </h3>
+              <p className="text-xs text-neutral-500">
+                The products shown in the list below (filter the list first,
+                then open this panel; up to 200). Applied photos become the
+                main photo of each product.
+              </p>
+            </div>
+            <Button variant="ghost" size="sm" onClick={() => setPanel("")}>
+              Close
+            </Button>
+          </div>
+          <AiPhotoWidget
+            api={aiApi}
+            products={aiProducts}
+            onError={setError}
+            onProduct={replace}
+          />
+        </section>
+      )}
       {data && panel === "import" && (
         <CatalogImport
           onDone={() => {
