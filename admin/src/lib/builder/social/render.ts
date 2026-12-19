@@ -140,7 +140,7 @@ export async function renderFormat(
   return image.webp({ quality: 88 }).toBuffer();
 }
 
-async function storeBytes(siteId: string, id: string, data: Buffer) {
+export async function storeBytes(siteId: string, id: string, data: Buffer) {
   if (process.env.BLOB_READ_WRITE_TOKEN) {
     const blob = await put(`cms-media/${siteId}/${id}.webp`, data, {
       access: "public",
@@ -165,7 +165,7 @@ async function removeBytes(siteId: string, asset: Pick<Media, "id" | "url">) {
 }
 
 // Adds/removes media library entries; retries once when the project changed meanwhile.
-async function updateMedia(
+export async function updateMedia(
   siteId: string,
   change: (media: Media[]) => Media[],
 ) {

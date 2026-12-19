@@ -24,6 +24,7 @@ import {
   type Stock,
 } from "@/lib/builder/products/shared";
 import { catalogFetch, productHref, useCatalog } from "./use-catalog";
+import { AiPhotoWidget, useAiPhotos, widgetProduct } from "./ai-photos";
 
 type Texts = Record<string, ProductText>;
 interface Draft {
@@ -84,6 +85,7 @@ export function ProductForm({ id }: { id: string }) {
   const router = useRouter();
   const { canDesign } = useAccess();
   const { data, error: loadError, reload } = useCatalog();
+  const aiApi = useAiPhotos();
   const product = data?.catalog.products.find((p) => p.id === id);
   const [draft, setDraft] = useState<Draft | null>(null),
     [lang, setLang] = useState(""),
@@ -270,6 +272,22 @@ export function ProductForm({ id }: { id: string }) {
             ))}
           </div>
         </section>
+
+        {aiApi && product && (
+          <section className={card}>
+            <h3 className="mb-1 text-sm font-medium">AI photo</h3>
+            <p className="mb-3 text-xs text-neutral-500">Generate a photo for this product. Apply puts it first in Photos; then save the product.</p>
+            <AiPhotoWidget
+              api={aiApi}
+              product={widgetProduct(product, data.locales[0])}
+              onError={setError}
+              onApplied={(asset) => {
+                setDraft((d) => d && { ...d, images: [asset.url, ...d.images.filter((u) => u !== asset.url)].slice(0, LIMITS.images) });
+                setSaved("AI photo added as the main photo. Save the product to publish it.");
+              }}
+            />
+          </section>
+        )}
 
         <section className={card}>
           <div className="mb-4 flex flex-wrap gap-1">

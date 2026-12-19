@@ -265,3 +265,16 @@ export async function importProducts(
     return { created, updated };
   });
 }
+
+// AI photo from Generate Any Tool: puts the image first (main photo), keeps up to the limit.
+export async function setMainImage(siteId: string, id: string, url: string) {
+  if (!url.startsWith("/") || url.startsWith("//")) throw new StoreError("Choose photos from the media library.");
+  return mutate(siteId, (catalog) => {
+    const product = catalog.products.find((p) => p.id === id);
+    if (!product) throw new StoreError("Product not found.", 404);
+    product.images = [url, ...product.images.filter((u) => u !== url)].slice(0, LIMITS.images);
+    product.revision++;
+    product.updatedAt = new Date().toISOString();
+    return product;
+  });
+}

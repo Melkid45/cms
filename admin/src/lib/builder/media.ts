@@ -133,7 +133,7 @@ export async function storeMedia(
 export const VIDEO_TYPES = ["video/mp4", "video/webm"];
 export const mediaExtension = (mime?: string) =>
   mime === "video/mp4" ? "mp4" : mime === "video/webm" ? "webm" : "webp";
-async function storeVideo(file: File, siteId: string) {
+export async function storeVideo(file: File, siteId: string) {
   if (file.size > 30 * 1024 * 1024)
     throw new StoreError("Choose a video under 30 MB (MP4 or WebM).");
   const data = Buffer.from(await file.arrayBuffer());
