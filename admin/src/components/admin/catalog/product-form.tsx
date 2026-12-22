@@ -5,8 +5,23 @@ import { Select, SelectOption } from "@/components/ui/select";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowLeft, ExternalLink, Plus, Trash2 } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ExternalLink,
+  MoreHorizontal,
+  Plus,
+  Star,
+  Trash2,
+} from "lucide-react";
 import { useAccess } from "@/components/admin/access-context";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "@/components/ui/dropdown-menu";
+import { EditorDisclosure } from "@/components/builder/editor-disclosure";
 import { PageHeader } from "@/components/admin/page-header";
 import { MediaPicker } from "@/components/builder/media-picker";
 import { Button } from "@/components/ui/button";
@@ -166,6 +181,16 @@ export function ProductForm({ id }: { id: string }) {
         </Link>
       </p>
     );
+  const dirty =
+    isNew ||
+    JSON.stringify(draft) !== JSON.stringify(toDraft(product, data.locales));
+  function movePhoto(index: number, target: number) {
+    if (!draft || target < 0 || target >= draft.images.length) return;
+    const images = [...draft.images];
+    const [image] = images.splice(index, 1);
+    images.splice(target, 0, image);
+    setDraft({ ...draft, images });
+  }
   const t = draft.text[lang];
   const setText = (patch: Partial<ProductText>) =>
     setDraft({ ...draft, text: { ...draft.text, [lang]: { ...t, ...patch } } });
@@ -282,44 +307,66 @@ export function ProductForm({ id }: { id: string }) {
         <ArrowLeft className="size-4" />
         Products
       </Link>
-      <PageHeader
-        title={isNew ? "New product" : productName(product!, data.locales[0])}
-        action={
-          <div className="flex flex-wrap gap-2">
-            {!isNew &&
-              data.locales.map((l) => {
-                const href = productHref(data, product!, l);
-                return href && !product!.hidden ? (
-                  <a key={l} href={href} target="_blank" rel="noreferrer">
-                    <Button variant="outline" tabIndex={-1}>
-                      <ExternalLink />
-                      {l.toUpperCase()}
-                    </Button>
-                  </a>
-                ) : null;
-              })}
-            {!isNew && (
+      <div className="sticky top-0 z-20 mb-5 rounded-xl bg-white/95 p-3 shadow-sm backdrop-blur [&>div]:mb-0">
+        <PageHeader
+          title={isNew ? "New product" : productName(product!, data.locales[0])}
+          action={
+            <div className="flex w-full flex-wrap items-center gap-2">
+              <span role="status" className="mr-auto text-sm text-neutral-500">
+                {busy ? "Saving…" : dirty ? "Unsaved changes" : "Saved"}
+              </span>
+              {!isNew &&
+                data.locales.map((l) => {
+                  const href = productHref(data, product!, l);
+                  return href && !product!.hidden ? (
+                    <a key={l} href={href} target="_blank" rel="noreferrer">
+                      <Button variant="outline" tabIndex={-1}>
+                        <ExternalLink />
+                        {l.toUpperCase()}
+                      </Button>
+                    </a>
+                  ) : null;
+                })}
+              {!isNew && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        disabled={busy}
+                        aria-label="Product actions"
+                      />
+                    }
+                  >
+                    <MoreHorizontal />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem
+                      variant="destructive"
+                      onClick={() => void remove()}
+                    >
+                      <Trash2 /> Delete product
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
               <Button
-                variant="ghost"
-                disabled={busy}
-                onClick={() => void remove()}
+                disabled={busy || (!isNew && !dirty)}
+                onClick={() => void save()}
               >
-                <Trash2 />
-                Delete
+                {busy ? "Saving…" : isNew ? "Create product" : "Save"}
               </Button>
-            )}
-            <Button disabled={busy} onClick={() => void save()}>
-              {busy ? "Saving…" : isNew ? "Create product" : "Save"}
-            </Button>
-          </div>
-        }
-      />
+            </div>
+          }
+        />
+      </div>
       {error && (
         <p role="alert" className="mb-4 text-red-600">
           {error}
         </p>
       )}
-      {saved && <p className="mb-4 text-green-700">{saved}</p>}
+      {saved && !dirty && <p className="mb-4 text-green-700">{saved}</p>}
       <div className="space-y-5">
         <div className="grid items-stretch gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(320px,1fr)]">
           <section className={card}>
@@ -356,7 +403,7 @@ export function ProductForm({ id }: { id: string }) {
               </div>
               <div>
                 <label className={label} htmlFor="p-slug">
-                  Address (after the website address)
+                  Slug
                 </label>
                 <Input
                   id="p-slug"
@@ -378,24 +425,60 @@ export function ProductForm({ id }: { id: string }) {
           </section>
           <section className={`${card} flex flex-col`}>
             <h3 className="mb-1 text-sm font-medium">Photos</h3>
-            <p className="mb-3 text-xs text-neutral-500">
-              From the media library; the first one is the main photo (up to{" "}
-              {LIMITS.images}).
-            </p>
+
             <div className="mt-auto grid grid-cols-2 gap-3 sm:grid-cols-3">
               {[...draft.images, ""].slice(0, LIMITS.images).map((url, i) => (
-                <MediaPicker
-                  key={i}
-                  presentation="tile"
-                  value={url}
-                  label={i === 0 ? "Main photo" : "Add photo"}
-                  onChange={(next) => {
-                    const images = draft.images.slice();
-                    if (next) images[i] = next;
-                    else images.splice(i, 1);
-                    setDraft({ ...draft, images: images.filter(Boolean) });
-                  }}
-                />
+                <div key={i} className="min-w-0 space-y-2">
+                  <MediaPicker
+                    presentation="tile"
+                    value={url}
+                    label={i === 0 ? "Main photo" : "Add photo"}
+                    onChange={(next) => {
+                      const images = draft.images.slice();
+                      if (next) images[i] = next;
+                      else images.splice(i, 1);
+                      setDraft({ ...draft, images: images.filter(Boolean) });
+                    }}
+                  />
+                  {url && (
+                    <div className="flex items-center justify-between gap-1">
+                      <Button
+                        size="icon-sm"
+                        variant={i === 0 ? "secondary" : "ghost"}
+                        aria-label={
+                          i === 0 ? "Main photo" : `Make photo ${i + 1} main`
+                        }
+                        disabled={i === 0}
+                        onClick={() => movePhoto(i, 0)}
+                      >
+                        <Star className={i === 0 ? "fill-current" : ""} />
+                      </Button>
+                      <span className="text-xs text-neutral-500">
+                        {i === 0 ? "Main" : i + 1}
+                      </span>
+                      <div className="flex">
+                        <Button
+                          size="icon-sm"
+                          variant="ghost"
+                          aria-label={`Move photo ${i + 1} left`}
+                          disabled={i === 0}
+                          onClick={() => movePhoto(i, i - 1)}
+                        >
+                          <ArrowLeft />
+                        </Button>
+                        <Button
+                          size="icon-sm"
+                          variant="ghost"
+                          aria-label={`Move photo ${i + 1} right`}
+                          disabled={i === draft.images.length - 1}
+                          onClick={() => movePhoto(i, i + 1)}
+                        >
+                          <ArrowRight />
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
               ))}
             </div>
           </section>
@@ -502,6 +585,17 @@ export function ProductForm({ id }: { id: string }) {
           </label>
         </section>
 
+        <EditorDisclosure
+          title={`Product variations${draft.variants.length ? ` · ${draft.variants.length}` : ""}`}
+          defaultOpen={draft.variants.length > 0}
+        >
+          <ProductVariantsEditor
+            variants={draft.variants}
+            onChange={(variants) => setDraft({ ...draft, variants })}
+            currency={data.currency || "EUR"}
+            basePrice={Number(draft.price)}
+          />
+        </EditorDisclosure>
         <section className={card}>
           <div className="col-span-full">
             <ProductAttributes
@@ -540,11 +634,8 @@ export function ProductForm({ id }: { id: string }) {
             </div>
           </div>
         </section>
-        <details className={card}>
-          <summary className="cursor-pointer font-medium">
-            Additional content, specifications & SEO
-          </summary>
-          <div className="mt-5">
+        <EditorDisclosure title="Additional content">
+          <div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label className={label} htmlFor="p-sub">
@@ -588,187 +679,189 @@ export function ProductForm({ id }: { id: string }) {
                   onChange={(e) => setText({ priceNote: e.target.value })}
                 />
               </div>
-              <div>
-                <label className={label} htmlFor="p-seo-t">
-                  SEO title
-                </label>
-                <Input
-                  id="p-seo-t"
-                  placeholder={t.name}
-                  value={t.seoTitle}
-                  onChange={(e) => setText({ seoTitle: e.target.value })}
-                />
-              </div>
-              <div>
-                <label className={label} htmlFor="p-seo-d">
-                  SEO description ({"{price}"} = current price)
-                </label>
-                <Input
-                  id="p-seo-d"
-                  placeholder={t.summary}
-                  value={t.seoDescription}
-                  onChange={(e) => setText({ seoDescription: e.target.value })}
-                />
-              </div>
             </div>
-            <div className="mt-6 grid gap-6 lg:grid-cols-2">
-              <SpecRows
-                title="Key facts"
-                hint="Next to the photo on the product page."
-                rows={t.topSpecs}
-                max={LIMITS.topSpecs}
-                onChange={(rows) => setText({ topSpecs: rows })}
-              />
-              <SpecRows
-                title="Card facts"
-                hint="On product cards in lists."
-                rows={t.cardSpecs}
-                max={LIMITS.cardSpecs}
-                onChange={(rows) => setText({ cardSpecs: rows })}
-              />
-              <div className="lg:col-span-2">
-                <SpecRows
-                  title="Specification"
-                  hint="Table on the product page."
-                  rows={t.specs}
-                  max={LIMITS.specs}
-                  onChange={(rows) => setText({ specs: rows })}
-                />
-              </div>
-            </div>
-            {canDesign && (
-              <div className="mt-6">
-                <label className={label} htmlFor="p-page">
-                  Page of this product ({lang.toUpperCase()})
-                </label>
-                <Select
-                  id="p-page"
-                  className="h-9 max-w-md"
-                  value={String(draft.pages[lang] || "")}
-                  onValueChange={(selectedValue) =>
-                    setDraft({
-                      ...draft,
-                      pages: { ...draft.pages, [lang]: selectedValue },
-                    })
-                  }
-                >
-                  <SelectOption value="">
-                    Built from the template page
-                  </SelectOption>
-                  {data.productPages
-                    .filter((p) => p.locale === lang)
-                    .map((p) => (
-                      <SelectOption key={p.id} value={String(p.id)}>
-                        {p.title} (/{p.slug})
-                      </SelectOption>
-                    ))}
-                </Select>
-              </div>
-            )}
           </div>
-        </details>
-
-        <ProductVariantsEditor
-          variants={draft.variants}
-          onChange={(variants) => setDraft({ ...draft, variants })}
-          currency={data.currency || "EUR"}
-          basePrice={Number(draft.price)}
-        />
-        <details className={card} hidden={draft.variants.length > 0}>
-          <summary className="cursor-pointer font-medium">
-            Additional price options
-          </summary>
-          <h3 className="mb-1 text-sm font-medium">Options with a surcharge</h3>
-          <p className="mb-3 text-xs text-neutral-500">
-            Up to {LIMITS.options} groups of {LIMITS.choices} choices on the
-            product page; 0 = included. Names in every language; the surcharge
-            is the same.
-          </p>
-          {draft.options.map((o, g) => (
-            <div key={g} className="mb-4 rounded-lg bg-neutral-50 p-4">
-              <div className="mb-2 flex items-center gap-2">
-                <Input
-                  aria-label={`Option group ${g + 1} name`}
-                  placeholder={`Group name (${lang.toUpperCase()})`}
-                  value={o.label[lang as keyof ProductOption["label"]] || ""}
-                  onChange={(e) =>
-                    option(g, { label: { ...o.label, [lang]: e.target.value } })
-                  }
-                />
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  aria-label={`Remove option group ${g + 1}`}
-                  onClick={() =>
-                    setDraft({
-                      ...draft,
-                      options: draft.options.filter((_, i) => i !== g),
-                    })
-                  }
-                >
-                  <Trash2 />
-                </Button>
-              </div>
-              {Array.from({ length: LIMITS.choices }, (_, c) => {
-                const choice = o.choices[c] || { name: {}, delta: 0 };
-                const setChoice = (next: typeof choice) => {
-                  const choices = o.choices.slice();
-                  choices[c] = next;
-                  option(g, {
-                    choices: choices.map((x) => x || { name: {}, delta: 0 }),
-                  });
-                };
-                return (
-                  <div key={c} className="mb-1.5 flex gap-2">
-                    <Input
-                      aria-label={`Choice ${c + 1} of group ${g + 1}`}
-                      placeholder={`Choice ${c + 1}`}
-                      value={
-                        choice.name[lang as keyof typeof choice.name] || ""
-                      }
-                      onChange={(e) =>
-                        setChoice({
-                          ...choice,
-                          name: { ...choice.name, [lang]: e.target.value },
-                        })
-                      }
-                    />
-                    <Input
-                      aria-label={`Surcharge of choice ${c + 1} of group ${g + 1}`}
-                      inputMode="decimal"
-                      className="w-28"
-                      value={String(choice.delta)}
-                      onChange={(e) =>
-                        setChoice({
-                          ...choice,
-                          delta: Number(e.target.value.replace(",", ".")) || 0,
-                        })
-                      }
-                    />
-                  </div>
-                );
-              })}
+        </EditorDisclosure>
+        <EditorDisclosure title="Specifications">
+          <div className="grid gap-6 lg:grid-cols-2">
+            <SpecRows
+              title="Key facts"
+              hint="Next to the photo on the product page."
+              rows={t.topSpecs}
+              max={LIMITS.topSpecs}
+              onChange={(rows) => setText({ topSpecs: rows })}
+            />
+            <SpecRows
+              title="Card facts"
+              hint="On product cards in lists."
+              rows={t.cardSpecs}
+              max={LIMITS.cardSpecs}
+              onChange={(rows) => setText({ cardSpecs: rows })}
+            />
+            <div className="lg:col-span-2">
+              <SpecRows
+                title="Specification"
+                hint="Table on the product page."
+                rows={t.specs}
+                max={LIMITS.specs}
+                onChange={(rows) => setText({ specs: rows })}
+              />
             </div>
-          ))}
-          {draft.options.length < LIMITS.options && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() =>
+          </div>
+        </EditorDisclosure>
+        <EditorDisclosure title="SEO">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className={label} htmlFor="p-seo-t">
+                SEO title
+              </label>
+              <Input
+                id="p-seo-t"
+                placeholder={t.name}
+                value={t.seoTitle}
+                onChange={(e) => setText({ seoTitle: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className={label} htmlFor="p-seo-d">
+                SEO description ({"{price}"} = current price)
+              </label>
+              <Input
+                id="p-seo-d"
+                placeholder={t.summary}
+                value={t.seoDescription}
+                onChange={(e) => setText({ seoDescription: e.target.value })}
+              />
+            </div>
+          </div>
+        </EditorDisclosure>
+        {canDesign && (
+          <EditorDisclosure title="Product page template">
+            <label className={label} htmlFor="p-page">
+              Page of this product ({lang.toUpperCase()})
+            </label>
+            <Select
+              id="p-page"
+              className="h-9 max-w-md"
+              value={String(draft.pages[lang] || "")}
+              onValueChange={(selectedValue) =>
                 setDraft({
                   ...draft,
-                  options: [
-                    ...draft.options,
-                    { label: {}, choices: [{ name: {}, delta: 0 }] },
-                  ],
+                  pages: { ...draft.pages, [lang]: selectedValue },
                 })
               }
             >
-              <Plus />
-              Option group
-            </Button>
-          )}
-        </details>
+              <SelectOption value="">Built from the template page</SelectOption>
+              {data.productPages
+                .filter((p) => p.locale === lang)
+                .map((p) => (
+                  <SelectOption key={p.id} value={String(p.id)}>
+                    {p.title} (/{p.slug})
+                  </SelectOption>
+                ))}
+            </Select>
+          </EditorDisclosure>
+        )}
+
+        <div hidden={draft.variants.length > 0}>
+          <EditorDisclosure title="Additional price options">
+            <h3 className="mb-1 text-sm font-medium">
+              Options with a surcharge
+            </h3>
+            <p className="mb-3 text-xs text-neutral-500">
+              Up to {LIMITS.options} groups of {LIMITS.choices} choices on the
+              product page; 0 = included. Names in every language; the surcharge
+              is the same.
+            </p>
+            {draft.options.map((o, g) => (
+              <div key={g} className="mb-4 rounded-lg bg-neutral-50 p-4">
+                <div className="mb-2 flex items-center gap-2">
+                  <Input
+                    aria-label={`Option group ${g + 1} name`}
+                    placeholder={`Group name (${lang.toUpperCase()})`}
+                    value={o.label[lang as keyof ProductOption["label"]] || ""}
+                    onChange={(e) =>
+                      option(g, {
+                        label: { ...o.label, [lang]: e.target.value },
+                      })
+                    }
+                  />
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    aria-label={`Remove option group ${g + 1}`}
+                    onClick={() =>
+                      setDraft({
+                        ...draft,
+                        options: draft.options.filter((_, i) => i !== g),
+                      })
+                    }
+                  >
+                    <Trash2 />
+                  </Button>
+                </div>
+                {Array.from({ length: LIMITS.choices }, (_, c) => {
+                  const choice = o.choices[c] || { name: {}, delta: 0 };
+                  const setChoice = (next: typeof choice) => {
+                    const choices = o.choices.slice();
+                    choices[c] = next;
+                    option(g, {
+                      choices: choices.map((x) => x || { name: {}, delta: 0 }),
+                    });
+                  };
+                  return (
+                    <div key={c} className="mb-1.5 flex gap-2">
+                      <Input
+                        aria-label={`Choice ${c + 1} of group ${g + 1}`}
+                        placeholder={`Choice ${c + 1}`}
+                        value={
+                          choice.name[lang as keyof typeof choice.name] || ""
+                        }
+                        onChange={(e) =>
+                          setChoice({
+                            ...choice,
+                            name: { ...choice.name, [lang]: e.target.value },
+                          })
+                        }
+                      />
+                      <Input
+                        aria-label={`Surcharge of choice ${c + 1} of group ${g + 1}`}
+                        inputMode="decimal"
+                        className="w-28"
+                        value={String(choice.delta)}
+                        onChange={(e) =>
+                          setChoice({
+                            ...choice,
+                            delta:
+                              Number(e.target.value.replace(",", ".")) || 0,
+                          })
+                        }
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+            {draft.options.length < LIMITS.options && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  setDraft({
+                    ...draft,
+                    options: [
+                      ...draft.options,
+                      { label: {}, choices: [{ name: {}, delta: 0 }] },
+                    ],
+                  })
+                }
+              >
+                <Plus />
+                Option group
+              </Button>
+            )}
+          </EditorDisclosure>
+        </div>
       </div>
     </div>
   );

@@ -24,6 +24,7 @@ export function EditorDisclosure({
     <div
       className={cn(
         "overflow-hidden rounded-xl border border-neutral-200 bg-white",
+        open && "border-neutral-300",
         className,
       )}
     >
@@ -35,16 +36,28 @@ export function EditorDisclosure({
           setOpen(!open);
           onOpenChange?.(!open);
         }}
-        className="flex w-full items-center justify-between gap-4 px-4 py-3.5 text-left text-sm font-medium transition-colors hover:bg-neutral-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neutral-400"
+        className={cn(
+          "flex w-full items-center justify-between gap-4 px-4 py-4 text-left text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neutral-500",
+          open
+            ? "bg-neutral-200 text-neutral-950 hover:bg-neutral-200/80"
+            : "bg-neutral-100 text-neutral-800 hover:bg-neutral-200/70",
+        )}
       >
         <span className="min-w-0">{title}</span>
-        <ChevronDown
+        <span
           aria-hidden="true"
           className={cn(
-            "size-4 shrink-0 text-neutral-400 transition-transform duration-200 motion-reduce:transition-none",
-            open && "rotate-180",
+            "flex size-7 shrink-0 items-center justify-center rounded-lg transition-colors",
+            open ? "bg-neutral-900 text-white" : "bg-white text-neutral-600",
           )}
-        />
+        >
+          <ChevronDown
+            className={cn(
+              "size-4 transition-transform duration-200 motion-reduce:transition-none",
+              open && "rotate-180",
+            )}
+          />
+        </span>
       </button>
       <div
         id={id}
@@ -55,7 +68,9 @@ export function EditorDisclosure({
         )}
       >
         <div className="min-h-0 overflow-hidden">
-          <div className="border-t border-neutral-100 p-4">{children}</div>
+          <div className="border-t border-neutral-200 bg-white p-4">
+            {children}
+          </div>
         </div>
       </div>
     </div>

@@ -7,13 +7,10 @@ import {
   Bell,
   Building2,
   CalendarDays,
-  ChartLine,
-  CheckCheck,
   ChevronDown,
   ClipboardList,
   Contact,
   ExternalLink,
-  FileText,
   Gauge,
   ImageIcon,
   Inbox,
@@ -30,6 +27,8 @@ import {
   Users,
   Wand2,
 } from "lucide-react";
+import { clientModuleVisible, navActive } from "@/lib/builder/admin-navigation";
+import { useNavigationFeatures } from "./use-navigation-features";
 import { BrandLogo } from "./brand-logo";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -159,12 +158,6 @@ const navGroups: NavGroup[] = [
         roles: team,
       },
       {
-        label: "Section library",
-        href: "/dashboard/content",
-        icon: FileText,
-        roles: team,
-      },
-      {
         label: "Media library",
         href: "/dashboard/media",
         icon: ImageIcon,
@@ -194,7 +187,7 @@ const navGroups: NavGroup[] = [
         label: "Inbox",
         href: "/dashboard/submissions",
         icon: Inbox,
-        roles: ownerOnly,
+        roles: ["super-admin", "client"],
       },
       {
         label: "Shop",
@@ -219,41 +212,13 @@ const navGroups: NavGroup[] = [
     ],
   },
   {
-    title: "Marketing",
     scope: "website",
     items: [
       {
-        // SEO of the selected website: page checks, business data, redirects (lib/builder/seo).
-        label: "SEO",
-        href: "/dashboard/seo",
-        icon: Search,
-        roles: team,
-      },
-      {
-        // Clients: the AI SEO assistant's approval queue (team reaches it from SEO).
-        label: "SEO assistant",
-        href: "/dashboard/seo/assistant",
-        icon: Search,
-        roles: ["client"],
-      },
-      {
-        label: "Analytics",
-        href: "/dashboard/analytics",
-        icon: ChartLine,
-        roles: everyone,
-      },
-      {
-        label: "Social posts",
-        href: "/dashboard/social",
+        label: "Marketing",
+        href: "/dashboard/marketing",
         icon: Megaphone,
         roles: everyone,
-      },
-      {
-        // Approve / Skip / Edit of what the system prepared (lib/builder/approvals).
-        label: "Approvals",
-        href: "/dashboard/approvals",
-        icon: CheckCheck,
-        roles: ["super-admin", "client"],
       },
     ],
   },
@@ -335,14 +300,13 @@ function NavItem({
   badge?: number;
 }) {
   const pathname = usePathname();
-  const active = item.exact
-    ? pathname === item.href
-    : pathname.startsWith(item.href);
+  const active = navActive(pathname, item.href, item.exact);
   const Icon = item.icon;
 
   return (
     <Link
       href={item.href}
+      aria-current={active ? "page" : undefined}
       title={collapsed ? item.label : undefined}
       className={cn(
         "flex h-10 items-center gap-3 rounded-lg px-3 text-sm transition-colors",
@@ -437,13 +401,14 @@ export function AdminShell({
     pageNames[pathname] ??
     (pathname.startsWith("/dashboard/pages/")
       ? "Edit page"
-      : (pathname.startsWith("/dashboard/catalog/") || pathname.startsWith("/dashboard/shop/products/"))
+      : pathname.startsWith("/dashboard/catalog/") ||
+          pathname.startsWith("/dashboard/shop/products/")
         ? "Product"
-      : pathname.startsWith("/dashboard/orders/")
-        ? "Order"
-        : pathname.startsWith("/dashboard/crm/")
-          ? "Contact"
-          : "Harbstone");
+        : pathname.startsWith("/dashboard/orders/")
+          ? "Order"
+          : pathname.startsWith("/dashboard/crm/")
+            ? "Contact"
+            : "Harbstone");
   const [showNotifications, setShowNotifications] = useState(false);
   const collapsed = useSyncExternalStore(
     subscribeCollapsed,
@@ -468,14 +433,22 @@ export function AdminShell({
   const isOwner = identity.role === "super-admin";
   // Owner without a selected website = studio mode: studio items only, no website card.
   const studio = isOwner && !site;
+  const features = useNavigationFeatures(
+    site?.id,
+    identity.role === "client",
+    pathname,
+  );
   const groups = navGroups
     .filter(
-      (group) =>
-        !isOwner || group.scope === (studio ? "studio" : "website"),
+      (group) => !isOwner || group.scope === (studio ? "studio" : "website"),
     )
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => item.roles.includes(identity.role)),
+      items: group.items.filter((item) => {
+        if (!item.roles.includes(identity.role)) return false;
+        if (identity.role !== "client") return true;
+        return clientModuleVisible(item.href, features, pathname);
+      }),
     }))
     .filter((group) => group.items.length > 0);
   const navigation = groups.flatMap((group) => group.items);
@@ -571,7 +544,9 @@ export function AdminShell({
                       if (collapsed) writeCollapsed(false);
                       setShowSites(collapsed || !showSites);
                     }}
-                    aria-expanded={switchable.length > 1 ? showSites : undefined}
+                    aria-expanded={
+                      switchable.length > 1 ? showSites : undefined
+                    }
                     title={
                       collapsed
                         ? [companyName, projectName].filter(Boolean).join(" · ")
@@ -657,11 +632,7 @@ export function AdminShell({
               )}
             >
               <Link
-                href={
-                  isOwner
-                    ? "/dashboard/settings/profile"
-                    : "/dashboard/settings"
-                }
+                href="/dashboard/settings/profile"
                 aria-label={`${identity.name} · Profile`}
                 title={`${identity.name} · ${roleTitle[identity.role]}`}
                 className={iconButton(
@@ -674,20 +645,20 @@ export function AdminShell({
                   </AvatarFallback>
                 </Avatar>
               </Link>
-                <button
-                  type="button"
-                  aria-label={
-                    notifications.unread
-                      ? `Notifications, ${notifications.unread} unread`
-                      : "Notifications"
-                  }
-                  title="Notifications"
-                  onClick={() => setShowNotifications(!showNotifications)}
-                  className={iconButton(showNotifications)}
-                >
-                  <Bell className="size-[18px]" />
-                  <UnreadBadge count={notifications.unread} />
-                </button>
+              <button
+                type="button"
+                aria-label={
+                  notifications.unread
+                    ? `Notifications, ${notifications.unread} unread`
+                    : "Notifications"
+                }
+                title="Notifications"
+                onClick={() => setShowNotifications(!showNotifications)}
+                className={iconButton(showNotifications)}
+              >
+                <Bell className="size-[18px]" />
+                <UnreadBadge count={notifications.unread} />
+              </button>
               {isOwner && (
                 <Link
                   href="/dashboard/settings/profile"
@@ -747,22 +718,26 @@ export function AdminShell({
                       <TooltipContent>Search</TooltipContent>
                     </Tooltip>
                   )}
-                    <Tooltip>
-                      <TooltipTrigger
-                        aria-label="Notifications"
-                        className="relative grid size-8 place-items-center rounded-md text-neutral-500 hover:bg-neutral-100 hover:text-black lg:hidden"
-                        onClick={() => setShowNotifications(!showNotifications)}
-                      >
-                        <Bell className="size-4" />
-                        <UnreadBadge count={notifications.unread} />
-                      </TooltipTrigger>
-                      <TooltipContent>Notifications</TooltipContent>
-                    </Tooltip>
+                  <Tooltip>
+                    <TooltipTrigger
+                      aria-label="Notifications"
+                      className="relative grid size-8 place-items-center rounded-md text-neutral-500 hover:bg-neutral-100 hover:text-black lg:hidden"
+                      onClick={() => setShowNotifications(!showNotifications)}
+                    >
+                      <Bell className="size-4" />
+                      <UnreadBadge count={notifications.unread} />
+                    </TooltipTrigger>
+                    <TooltipContent>Notifications</TooltipContent>
+                  </Tooltip>
                   {site && (
                     <Button
                       nativeButton={false}
                       render={
-                        <a href={websiteHref} target="_blank" rel="noreferrer" />
+                        <a
+                          href={websiteHref}
+                          target="_blank"
+                          rel="noreferrer"
+                        />
                       }
                       variant="outline"
                       size="sm"
@@ -797,20 +772,21 @@ export function AdminShell({
 
               <nav className="flex gap-1 overflow-x-auto border-t border-neutral-100 px-4 py-2 lg:hidden">
                 {navigation.map((item) => {
-                  const active = item.exact
-                    ? pathname === item.href
-                    : pathname.startsWith(item.href);
+                  const active = navActive(pathname, item.href, item.exact);
                   return (
                     <Link
                       key={item.href}
                       href={item.href}
+                      aria-current={active ? "page" : undefined}
                       className={cn(
                         "whitespace-nowrap rounded-md px-3 py-1.5 text-xs",
                         active ? "bg-black text-white" : "text-neutral-500",
                       )}
                     >
                       {item.label}
-                      {item.href === "/dashboard/crm" && crmBadge > 0 && ` · ${crmBadge}`}
+                      {item.href === "/dashboard/crm" &&
+                        crmBadge > 0 &&
+                        ` · ${crmBadge}`}
                     </Link>
                   );
                 })}

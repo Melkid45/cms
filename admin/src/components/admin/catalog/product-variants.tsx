@@ -1,4 +1,5 @@
 "use client";
+import { EditorDisclosure } from "@/components/builder/editor-disclosure";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,12 +18,12 @@ export function ProductVariantsEditor({
   variants,
   onChange,
   basePrice,
-  currency="EUR",
+  currency = "EUR",
 }: {
   variants: ProductVariant[];
   onChange: (variants: ProductVariant[]) => void;
   basePrice: number;
-  currency?:string;
+  currency?: string;
 }) {
   const patch = (id: string, value: Partial<ProductVariant>) =>
     onChange(variants.map((v) => (v.id === id ? { ...v, ...value } : v)));
@@ -69,24 +70,26 @@ export function ProductVariantsEditor({
         </p>
       )}
       {variants.map((v, index) => (
-        <details
+        <EditorDisclosure
           key={v.id}
-          open
-          className="group rounded-xl border border-neutral-200"
+          defaultOpen={!v.name}
+          title={
+            <>
+              {v.name || `Variation ${index + 1}`}
+              <span className="ml-3 font-normal text-neutral-500">
+                {v.sku ? `${v.sku} · ` : ""}
+                {currency} {v.price} ·{" "}
+                {v.stock === "to_order"
+                  ? "Made to order"
+                  : availableQty(v) === null
+                    ? "Unlimited"
+                    : `${availableQty(v)} available`}
+                {(v.reserved || 0) > 0 ? ` · ${v.reserved} reserved` : ""}
+              </span>
+            </>
+          }
         >
-          <summary className="cursor-pointer px-5 py-4 text-sm font-medium">
-            {v.name || `Variation ${index + 1}`}
-            <span className="ml-3 font-normal text-neutral-500">
-              {v.sku ? `${v.sku} · ` : ""}{currency} {v.price} ·{" "}
-              {v.stock === "to_order"
-                ? "Made to order"
-                : availableQty(v) === null
-                  ? "Unlimited"
-                  : `${availableQty(v)} available`}
-              {(v.reserved || 0) > 0 ? ` · ${v.reserved} reserved` : ""}
-            </span>
-          </summary>
-          <div className="space-y-5 border-t p-5">
+          <div className="space-y-5">
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <div className="space-y-2">
                 <Label htmlFor={`variant-name-${v.id}`}>Variation name</Label>
@@ -108,7 +111,9 @@ export function ProductVariantsEditor({
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor={`variant-price-${v.id}`}>Price, {currency}</Label>
+                <Label htmlFor={`variant-price-${v.id}`}>
+                  Price, {currency}
+                </Label>
                 <Input
                   id={`variant-price-${v.id}`}
                   type="number"
@@ -266,7 +271,7 @@ export function ProductVariantsEditor({
               </Button>
             </div>
           </div>
-        </details>
+        </EditorDisclosure>
       ))}
     </section>
   );

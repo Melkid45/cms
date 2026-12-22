@@ -75,7 +75,7 @@ export function WebsiteOverview() {
   if (!isOwner && !canDesign)
     return (
       <>
-        <CrmOverview />
+        <CrmOverview compact />
         <Submissions overview />
         <div className="mt-8">
           <ChangeRequests />
@@ -86,16 +86,19 @@ export function WebsiteOverview() {
   return (
     <AdminPanel
       title="Overview"
-      toolbar={<div className="ml-auto flex flex-wrap items-center gap-2.5">{
-          <Button
-            nativeButton={false}
-            render={<Link href="/dashboard/pages/new" />}
-          >
-            <Plus data-icon="inline-start" /> Create page
-          </Button>
-        }</div>}
+      toolbar={
+        <div className="ml-auto flex flex-wrap items-center gap-2.5">
+          {
+            <Button
+              nativeButton={false}
+              render={<Link href="/dashboard/pages/new" />}
+            >
+              <Plus data-icon="inline-start" /> Create page
+            </Button>
+          }
+        </div>
+      }
     >
-
       <CrmOverview />
       <section className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
         {stats.map(({ label, value, note, icon: Icon }) => (

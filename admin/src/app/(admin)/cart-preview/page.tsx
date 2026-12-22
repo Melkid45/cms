@@ -1,6 +1,6 @@
+import { siteCssHref } from "@/lib/builder/site-css";
 import { cartVariants } from "@/lib/builder/types";
 import { CartPreview } from "./cart-preview";
-import "@/components/builder/site.scss";
 
 export const metadata = { robots: { index: false, follow: false } };
 export default async function CartPreviewPage({
@@ -12,6 +12,7 @@ export default async function CartPreviewPage({
   const selected = cartVariants.find((variant) => variant === layout);
   return (
     <main className="site-canvas container section-stack" style={{ paddingBlock: 48 }}>
+      <link rel="stylesheet" href={siteCssHref()} precedence="site-css" />
       <div className="section__content">
         <h1 className="heading heading--lg">Cart layouts</h1>
         <p className="text text--md text--muted">

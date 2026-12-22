@@ -390,6 +390,7 @@ export interface Onboarding {
 export type OnboardingView = Omit<Onboarding, "tokenHash"> & {
   siteKey: string;
   siteName: string;
+  domain?: { name: string; connected: boolean } | null;
   question: {
     topic: string;
     kind: TopicKind;

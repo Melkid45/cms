@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Building2, ImageIcon, Inbox } from "lucide-react";
 import { useProject } from "@/lib/builder/client";
 import type {
@@ -9,10 +9,10 @@ import type {
 } from "@/lib/builder/types";
 import { MediaPicker } from "@/components/builder/media-picker";
 import { useWorkspace } from "@/components/admin/site-context";
+import { Segmented } from "@/components/admin/admin-panel";
 import { AdminPanel } from "@/components/admin/admin-panel";
 import { HostingReadiness } from "@/components/admin/hosting-readiness";
 import { SmtpSettings } from "@/components/admin/smtp-settings";
-import { PasswordSettings } from "@/components/admin/password-settings";
 import { FormMessageFields } from "@/components/admin/form-messages";
 import { useAccess } from "@/components/admin/access-context";
 import { Button } from "@/components/ui/button";
@@ -42,6 +42,16 @@ export default function ClientSettings() {
 }
 function WebsiteSettingsEditor({ project }: { project: Project }) {
   const { isOwner } = useAccess();
+  const [tab, setTab] = useState("general");
+  useEffect(() => {
+    const sync = () => {
+      const target = window.location.hash.slice(1);
+      setTab(["contacts", "email"].includes(target) ? target : "general");
+    };
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
   const { save } = useProject();
   const [draft, setDraft] = useState<Draft | null>(null),
     [notice, setNotice] = useState(""),
@@ -72,6 +82,7 @@ function WebsiteSettingsEditor({ project }: { project: Project }) {
     patch({ website: { ...value.website, ...data } });
   return (
     <AdminPanel title="Website settings" className="space-y-6">
+      <Segmented items={[["general", "General"], ["contacts", "Contacts"], ["email", "Email"]]} active={tab} onSelect={(target) => { setTab(target); window.history.replaceState(null, "", `#${target}`); }} className="w-full sm:w-fit" />
       <form
         className="space-y-6"
         onSubmit={async (e) => {
@@ -101,14 +112,12 @@ function WebsiteSettingsEditor({ project }: { project: Project }) {
           }
         }}
       >
-        <section className="rounded-xl border bg-white">
+        <section hidden={tab !== "general"} className="rounded-xl border bg-white">
           <div className="flex items-center gap-3 border-b border-neutral-100 p-6">
             <Building2 className="size-5 text-neutral-500" />
             <div>
-              <h2 className="font-semibold">General & contacts</h2>
-              <p className="mt-1 text-sm text-neutral-500">
-                Shared contact details for your website.
-              </p>
+              <h2 className="font-semibold">General</h2>
+
             </div>
           </div>
           <div className="grid gap-5 p-6 md:grid-cols-2">
@@ -132,6 +141,36 @@ function WebsiteSettingsEditor({ project }: { project: Project }) {
                 placeholder="https://example.com"
               />
             </div>
+            <div className="space-y-2">
+              <Label htmlFor="website-timezone">Time zone</Label>
+              <Select
+                id="website-timezone"
+                value={value.website.timeZone}
+                onValueChange={(timeZone) => website({ timeZone })}
+              >
+                {[
+                  ...new Set([
+                    value.website.timeZone,
+                    "UTC",
+                    "Europe/London",
+                    "Europe/Berlin",
+                    "Europe/Moscow",
+                    "Asia/Omsk",
+                    "America/New_York",
+                  ]),
+                ].map((zone) => (
+                  <SelectOption key={zone} value={zone}>
+                    {zone.replaceAll("_", " ")}
+                  </SelectOption>
+                ))}
+              </Select>
+
+            </div>
+          </div>
+        </section>
+        <section hidden={tab !== "contacts"} className="rounded-xl border bg-white">
+          <h2 className="p-6 font-semibold">Contacts</h2>
+          <div className="grid gap-5 p-6 pt-0 md:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="contact-email">Contact email</Label>
               <Input
@@ -164,36 +203,9 @@ function WebsiteSettingsEditor({ project }: { project: Project }) {
                 placeholder="Street, city, country"
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="website-timezone">Time zone</Label>
-              <Select
-                id="website-timezone"
-                value={value.website.timeZone}
-                onValueChange={(timeZone) => website({ timeZone })}
-              >
-                {[
-                  ...new Set([
-                    value.website.timeZone,
-                    "UTC",
-                    "Europe/London",
-                    "Europe/Berlin",
-                    "Europe/Moscow",
-                    "Asia/Omsk",
-                    "America/New_York",
-                  ]),
-                ].map((zone) => (
-                  <SelectOption key={zone} value={zone}>
-                    {zone.replaceAll("_", " ")}
-                  </SelectOption>
-                ))}
-              </Select>
-              <p className="text-xs text-neutral-400">
-                Used for enquiry dates in the admin panel.
-              </p>
-            </div>
           </div>
         </section>
-        <section className="rounded-xl border bg-white">
+        <section hidden={tab !== "general"} className="rounded-xl border bg-white">
           <h2 className="flex items-center gap-3 border-b border-neutral-100 p-6 font-semibold">
             <ImageIcon className="size-5 text-neutral-500" />
             Website logos
@@ -217,7 +229,7 @@ function WebsiteSettingsEditor({ project }: { project: Project }) {
             </div>
           </div>
         </section>
-        <section className="rounded-xl border bg-white">
+        <section hidden={tab !== "email"} className="rounded-xl border bg-white">
           <h2 className="flex items-center gap-3 border-b border-neutral-100 p-6 font-semibold">
             <Inbox className="size-5 text-neutral-500" />
             Website enquiries
@@ -226,9 +238,7 @@ function WebsiteSettingsEditor({ project }: { project: Project }) {
             <div className="flex items-center justify-between gap-5">
               <div>
                 <Label htmlFor="forms-enabled">Accept enquiries</Label>
-                <p className="mt-1 text-sm text-neutral-500">
-                  Receive messages through website forms.
-                </p>
+
               </div>
               <Switch
                 id="forms-enabled"
@@ -280,15 +290,15 @@ function WebsiteSettingsEditor({ project }: { project: Project }) {
         </section>
         <div className="flex flex-wrap items-center gap-4">
           <Button type="submit" disabled={busy}>
-            {busy ? "Saving…" : "Save website settings"}
+            {busy ? "Saving…" : "Save changes"}
           </Button>
           <p role="status" className="text-sm">
             {notice}
           </p>
         </div>
       </form>
-      <SmtpSettings />
-      {isOwner && (
+      <div hidden={tab !== "email"}><SmtpSettings /></div>
+      {isOwner && tab === "general" && (
         <details className="border-t pt-5">
           <summary className="cursor-pointer text-sm font-semibold">
             Hosting readiness
@@ -298,7 +308,6 @@ function WebsiteSettingsEditor({ project }: { project: Project }) {
           </div>
         </details>
       )}
-      {!isOwner && <PasswordSettings />}
     </AdminPanel>
   );
 }

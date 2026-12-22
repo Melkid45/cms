@@ -181,6 +181,26 @@ export function OnboardingApp({ id, mode }: { id: string; mode: "customer" | "da
         {["review", "translation", "live"].includes(view.step) && (
           <Review view={view} act={act} busy={busy} transcribe={transcribe} call={call} version={projectVersion} />
         )}
+        {["review", "translation", "live"].includes(view.step) && (
+          <div className={cn(surface, "flex flex-wrap items-center justify-between gap-4")}>
+            <div>
+              <h2 className="font-semibold">Domain</h2>
+              <p className="mt-1 text-sm text-neutral-500">{view.domain?.name || "Not connected"}</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <span className={cn("rounded-lg px-3 py-1.5 text-sm", view.domain?.connected ? "bg-emerald-50 text-emerald-700" : "bg-neutral-100 text-neutral-600")}>
+                {view.domain?.connected ? "Connected" : view.domain ? "Connecting" : "Not connected"}
+              </span>
+              {mode === "dashboard" && <Button variant="secondary" onClick={() => {
+                setCurrentSite(view.siteId);
+                // Reload the workspace for this onboarding before opening its settings.
+                // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+                window.location.assign(`/dashboard/settings/domain?onboarding=${encodeURIComponent(view.id)}`);
+              }}>{view.domain ? "Manage domain" : "Connect domain"}</Button>}
+              {mode === "customer" && <Link href="/login" className="text-sm font-medium underline underline-offset-4">Open admin</Link>}
+            </div>
+          </div>
+        )}
         {mode === "dashboard" && view.viewer === "team" && <TeamPanel view={view} act={act} />}
       </div>
     </SiteContext.Provider>

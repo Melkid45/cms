@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { toneClass } from "@/components/admin/status-tone";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -589,6 +590,11 @@ function DomainCard({
 }
 
 export default function DomainSettings() {
+  const [returnId, setReturnId] = useState("");
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("onboarding") || "";
+    if (/^[a-zA-Z0-9_-]{1,100}$/.test(id)) queueMicrotask(() => setReturnId(id));
+  }, []);
   const [data, setData] = useState<Data | null>(null);
   const [input, setInput] = useState("");
   const [notice, setNotice] = useState("");
@@ -638,6 +644,7 @@ export default function DomainSettings() {
   return (
     <AdminPanel
       title="Domain"
+      toolbar={returnId ? <Link href={`/dashboard/onboarding/${encodeURIComponent(returnId)}`} className="text-sm font-medium hover:underline">← Back to onboarding</Link> : undefined}
       className="space-y-6"
     >
       {data && data.domains.length < data.max && (

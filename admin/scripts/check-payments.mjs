@@ -33,6 +33,10 @@ export async function checkPayments({
 
   const resultHtml = await result.text();
   assert.match(resultHtml, /Bank transfer · reference/);
+  const registry = await json(await request("/api/builder/sites"));
+  const firstSite = registry.sites.find((site) => site.id === "default");
+  assert(firstSite);
+  assert(resultHtml.includes(`href="/site/${firstSite.key}">Back to website</a>`), "Order result returns to its own website, not the freeform Website URL");
   assert.match(
     resultHtml,
     /name="referrer" content="strict-origin"/,

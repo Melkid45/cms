@@ -176,3 +176,10 @@ export function rootedHref(
     return "/" + suffix;
   return path + suffix;
 }
+
+// One summary for the launch checklist; never expose DNS records or provider tokens.
+export function domainSummary(domains: Pick<DomainRecord, "domain" | "primary" | "status">[]) {
+  const domain = domains.find((d) => d.primary && d.status === "active")
+    ?? domains.find((d) => d.status === "active") ?? domains.find((d) => d.primary) ?? domains[0];
+  return domain ? { name: domain.domain, connected: domain.status === "active" } : null;
+}

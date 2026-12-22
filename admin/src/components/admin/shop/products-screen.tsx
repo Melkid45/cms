@@ -584,11 +584,11 @@ export default function CatalogPage() {
           </tbody>
         </table>
         {data && !shown.length && (
-          <p className="p-12 text-center text-sm text-neutral-500">
-            {products?.length
-              ? "No products match."
-              : "No products yet. Add one or import a CSV/XLSX file."}
-          </p>
+          <div className="space-y-3 p-12 text-center text-sm text-neutral-500">
+            <p>{products?.length ? "No products match your filters." : "No products yet."}</p>
+            {!!products?.length && <Button variant="outline" onClick={() => { setQuery(""); setCategory(""); setStock(""); }}>Reset filters</Button>}
+            {!products?.length && <Button nativeButton={false} render={<Link href="/dashboard/shop/products/new" />}>Add product</Button>}
+          </div>
         )}
         {!data && !error && (
           <p className="p-6 text-sm text-neutral-500">Loading…</p>

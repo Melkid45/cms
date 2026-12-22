@@ -1,7 +1,7 @@
 "use client";
 import { PaymentSettings } from "./payment-settings";
 import { OperationalSettings } from "./operational-settings";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Plus, X } from "lucide-react";
 import { AdminPanel } from "@/components/admin/admin-panel";
 import { useAccess } from "@/components/admin/access-context";
@@ -19,7 +19,18 @@ import type { CatalogSettings } from "@/lib/builder/products/shared";
 
 export default function ShopSettingsScreen() {
   const { canDesign, role } = useAccess();
-  const [tab, setTab] = useState(role === "designer" ? "catalog" : "delivery");
+  const [tab, setTab] = useState(role === "designer" ? "catalog" : "general");
+  useEffect(() => {
+    const syncTab = () => {
+      const target = window.location.hash.slice(1);
+      if ((canDesign && ["catalog", "cart"].includes(target)) ||
+          (!canDesign && target === "catalog") ||
+          (role !== "designer" && ["general", "delivery", "checkout", "payments"].includes(target))) setTab(target);
+    };
+    syncTab();
+    window.addEventListener("hashchange", syncTab);
+    return () => window.removeEventListener("hashchange", syncTab);
+  }, [canDesign, role]);
   const { data, setData, error } = useCatalog();
   const saved = (settings: CatalogSettings) =>
     setData(
@@ -35,6 +46,7 @@ export default function ShopSettingsScreen() {
       : [{ id: "catalog", label: "Categories" }]),
     ...(role !== "designer"
       ? [
+          { id: "general", label: "General" },
           { id: "delivery", label: "Delivery" },
           { id: "checkout", label: "Checkout" },
           { id: "payments", label: "Payments" },
@@ -54,7 +66,7 @@ export default function ShopSettingsScreen() {
               variant={tab === t.id ? "secondary" : "ghost"}
               className="justify-start"
               aria-current={tab === t.id ? "page" : undefined}
-              onClick={() => setTab(t.id)}
+              onClick={() => { setTab(t.id); window.history.replaceState(null, "", `#${t.id}`); }}
             >
               {t.label}
             </Button>
@@ -93,9 +105,9 @@ export default function ShopSettingsScreen() {
           )}
           {role !== "designer" && (
             <>
-              <div hidden={tab !== "delivery" && tab !== "checkout"}>
+              <div hidden={!["general", "delivery", "checkout"].includes(tab)}>
                 <OperationalSettings
-                  group={tab === "checkout" ? "checkout" : "delivery"}
+                  group={tab === "checkout" ? "checkout" : tab === "general" ? "general" : "delivery"}
                 />
               </div>
               <div hidden={tab !== "payments"}>

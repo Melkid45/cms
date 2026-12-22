@@ -38,8 +38,8 @@ function scan(nodes: TemplateNode[], used: Set<string>) {
 }
 // The one stylesheet of a page: /api/site-css/<part>+<part>….<hash>.css (app/api/site-css/[bundle]).
 // The hash covers the parts' contents, so the URL changes whenever the CSS does (immutable cache).
-export function siteCssHref(sections: Section[]) {
-  const ids = siteCssParts(sections);
+export function siteCssHref(sections?: Section[]) {
+  const ids = sections ? siteCssParts(sections) : data.order;
   if (process.env.NODE_ENV === "development") return `/api/site-css/${ids.join("+")}`;
   const hash = createHash("sha256").update(ids.map((id) => hashes[id]).join()).digest("hex").slice(0, 10);
   return `/api/site-css/${ids.join("+")}.${hash}.css`;
