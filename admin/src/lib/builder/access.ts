@@ -59,6 +59,7 @@ export const crmRoute = (path: string) =>
   path === "/dashboard/approvals";
 export function clientRoute(path: string) {
   return (
+    path === "/dashboard/marketing" ||
     path === "/dashboard" ||
     crmRoute(path) ||
     path === "/dashboard/pages" ||
@@ -80,6 +81,8 @@ export function clientRoute(path: string) {
     path === "/dashboard/onboarding" ||
     path.startsWith("/dashboard/onboarding/") ||
     path === "/dashboard/settings" ||
+    path === "/dashboard/settings/profile" ||
+    path === "/dashboard/settings/domain" ||
     path === "/dashboard/settings/client"
   );
 }

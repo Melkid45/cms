@@ -55,7 +55,13 @@ export default function ShopOrders() {
       setOrders(data);
       setError("");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not load orders.");
+      setError(
+        e instanceof TypeError
+          ? "Could not load orders. Try Refresh."
+          : e instanceof Error
+            ? e.message
+            : "Could not load orders.",
+      );
     } finally {
       setLoaded(true);
     }
@@ -690,11 +696,23 @@ export default function ShopOrders() {
             </div>
           </article>
         ))}
-        {loaded && !selected && !shown.length && (
+        {loaded && !error && !selected && !shown.length && (
           <div className="rounded-xl border bg-white p-12 text-center text-sm text-neutral-500">
             {orders.length
-              ? "No orders with this status."
+              ? "No orders match your filters."
               : "Orders from your website's checkout page will appear here."}
+            {orders.length > 0 && (
+              <Button
+                className="mt-3"
+                variant="outline"
+                onClick={() => {
+                  setSearch("");
+                  setFilter("");
+                }}
+              >
+                Reset filters
+              </Button>
+            )}
           </div>
         )}
         {!loaded && <p>Loading orders…</p>}

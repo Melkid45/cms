@@ -27,7 +27,7 @@ function Toggle({
 export function OperationalSettings({
   group = "delivery",
 }: {
-  group?: "delivery" | "checkout";
+  group?: "general" | "delivery" | "checkout";
 }) {
   const [saved, setSaved] = useState<CommerceSettings | null>(null),
     [draft, setDraft] = useState<CommerceSettings | null>(null),
@@ -83,12 +83,10 @@ export function OperationalSettings({
       }}
     >
       <h2 className="font-semibold">
-        {group === "delivery"
-          ? "Currency & delivery"
-          : "Checkout & notifications"}
+        {group === "general" ? "General" : group === "delivery" ? "Delivery" : "Checkout & notifications"}
       </h2>
       <fieldset disabled={busy} className="min-w-0 space-y-6">
-        <section hidden={group !== "delivery"} className="space-y-4">
+        <section hidden={group !== "general"} className="space-y-4">
           <div className="space-y-2">
             <Label>Store currency</Label>
             <Select
@@ -111,6 +109,8 @@ export function OperationalSettings({
               Changing the currency keeps price amounts unchanged.
             </p>
           </div>
+        </section>
+        <section hidden={group !== "delivery"} className="space-y-4">
           <Toggle
             label="Allow pickup"
             checked={s.delivery.pickup}

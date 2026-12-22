@@ -81,12 +81,13 @@ export function SeoDashboard() {
     return <p className="text-sm text-neutral-500">{loadError || error || "Loading…"}</p>;
 
   const seo: SiteSeo = draft ?? project.seo ?? {};
-  const business = seo.business ?? {
-    ...emptyBusiness(),
+  const business = seo.business ?? emptyBusiness();
+  const sharedContacts = {
     name: project.brand.name,
     phone: project.website?.phone || "",
     email: project.website?.contactEmail || "",
     street: project.website?.address || "",
+    logo: project.brand.logo,
   };
   const edit = (patch: Partial<SiteSeo>) => {
     setDraft({ ...seo, ...patch });
@@ -303,11 +304,7 @@ export function SeoDashboard() {
             </div>
             {(
               [
-                ["name", "Name"],
                 ["legalName", "Legal name"],
-                ["phone", "Phone"],
-                ["email", "E-mail"],
-                ["street", "Street address"],
                 ["city", "City"],
                 ["region", "Region"],
                 ["postalCode", "Postal code"],
@@ -315,7 +312,6 @@ export function SeoDashboard() {
                 ["priceRange", "Price range (e.g. €€)"],
                 ["lat", "Latitude"],
                 ["lng", "Longitude"],
-                ["logo", "Logo URL (empty = website logo)"],
               ] as const
             ).map(([key, label]) => (
               <div key={key} className="space-y-2">
@@ -323,6 +319,17 @@ export function SeoDashboard() {
                 <Input id={`seo-b-${key}`} value={business[key]} onChange={(e) => setBusiness({ [key]: e.target.value })} />
               </div>
             ))}
+            <details className="sm:col-span-2 rounded-xl bg-neutral-50 p-4">
+              <summary className="cursor-pointer text-sm font-medium">Override website contacts</summary>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                {([["name", "Name"], ["phone", "Phone"], ["email", "Email"], ["street", "Address"], ["logo", "Logo URL"]] as const).map(([key, label]) => (
+                  <div key={key} className="space-y-2">
+                    <Label htmlFor={`seo-b-${key}`}>{label}</Label>
+                    <Input id={`seo-b-${key}`} value={business[key]} placeholder={sharedContacts[key]} onChange={(e) => setBusiness({ [key]: e.target.value })} />
+                  </div>
+                ))}
+              </div>
+            </details>
             <div className="space-y-2 sm:col-span-2">
               <Label htmlFor="seo-b-description">Short description</Label>
               <Textarea id="seo-b-description" rows={2} value={business.description} onChange={(e) => setBusiness({ description: e.target.value })} />

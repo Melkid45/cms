@@ -2,6 +2,8 @@
 import { useSiteKey } from "@/components/admin/site-context";
 import { useEffect, useRef } from "react";
 import type { Project, Section } from "@/lib/builder/types";
+export type StyleTarget = { id: string; element: Element };
+
 export function SiteFrame({
   project,
   sections,
@@ -10,6 +12,7 @@ export function SiteFrame({
   width = "100%",
   locale,
   onSelectSection,
+  onSelectStyle,
 }: {
   project: Project;
   sections: Section[];
@@ -17,9 +20,11 @@ export function SiteFrame({
   className?: string;
   width?: string;
   locale?: string;
+  onSelectStyle?: (target: StyleTarget) => void;
   onSelectSection?: (id: string) => void;
 }) {
   const ref = useRef<HTMLIFrameElement>(null);
+  const inspectStyles = !!onSelectStyle;
   const editing = !!onSelectSection;
   const siteKey = useSiteKey();
   const latest = useRef({
@@ -27,6 +32,7 @@ export function SiteFrame({
     sections,
     layout,
     editing,
+    inspectStyles,
     siteKey,
     locale,
   });
@@ -36,11 +42,39 @@ export function SiteFrame({
       location.origin,
     );
   useEffect(() => {
-    latest.current = { project, sections, layout, editing, siteKey, locale };
+    latest.current = {
+      project,
+      sections,
+      layout,
+      editing,
+      inspectStyles,
+      siteKey,
+      locale,
+    };
     send();
-  }, [project, sections, layout, editing, siteKey, locale]);
+  }, [project, sections, layout, editing, inspectStyles, siteKey, locale]);
   useEffect(() => {
     const select = (event: MessageEvent) => {
+      if (
+        event.source === ref.current?.contentWindow &&
+        event.origin === location.origin &&
+        event.data?.type === "harbstone-select-style" &&
+        sections.some(
+          (section) => section.id === event.data.target?.id && !section.hidden,
+        )
+      ) {
+        const { id, path } = event.data.target;
+        if (!Array.isArray(path)) return;
+        let element: Element | undefined = ref.current?.contentDocument?.documentElement;
+        for (const index of path) {
+          if (!Number.isInteger(index) || index < 0) return;
+          element = element?.children[index];
+        }
+        if (element && element.closest("[data-section-id]")?.getAttribute("data-section-id") === id) {
+          onSelectStyle?.({ id, element });
+        }
+        return;
+      }
       if (
         event.source !== ref.current?.contentWindow ||
         event.origin !== location.origin ||
@@ -55,7 +89,7 @@ export function SiteFrame({
     };
     window.addEventListener("message", select);
     return () => window.removeEventListener("message", select);
-  }, [onSelectSection, sections]);
+  }, [onSelectSection, onSelectStyle, sections]);
   useEffect(() => {
     const ready = (e: MessageEvent) => {
       if (

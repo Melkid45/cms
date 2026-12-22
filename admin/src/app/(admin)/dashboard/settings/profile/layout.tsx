@@ -1,9 +1,5 @@
-import { requireSuperAdmin } from "@/lib/builder/current-user";
-export default async function OwnerLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  await requireSuperAdmin();
+import { currentUser } from "@/lib/builder/current-user";
+export default async function ProfileLayout({ children }: { children: React.ReactNode }) {
+  await currentUser();
   return children;
 }

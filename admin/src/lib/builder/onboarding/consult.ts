@@ -2,6 +2,8 @@ import "server-only";
 import { z } from "zod";
 import { StoreError } from "../server";
 import { aiEnabled } from "../ai";
+import { domainSummary } from "../domains/names";
+import { listDomains } from "../domains/store";
 import { readRegistry } from "../sites";
 import {
   type Brief,
@@ -57,12 +59,14 @@ export function nextQuestion(record: Onboarding): OnboardingView["question"] {
 }
 export async function viewOf(record: Onboarding): Promise<OnboardingView> {
   const site = (await readRegistry()).sites.find((s) => s.id === record.siteId);
+  const { domains } = await listDomains(record.siteId);
   const { tokenHash, ...rest } = record;
   void tokenHash;
   return {
     ...rest,
     siteKey: site?.key ?? "",
     siteName: site?.name ?? record.business,
+    domain: domainSummary(domains),
     question: nextQuestion(record),
     aiEnabled: record.mock || aiEnabled(),
   };

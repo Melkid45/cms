@@ -152,6 +152,12 @@ try {
   assert(!("hash" in account));
   assert(!("salt" in account));
   const client = await login(clientEmail, clientPassword);
+  assert.equal((await request("/api/builder/navigation")).status, 401);
+  const navigationResponse = await request("/api/builder/navigation", "GET", null, client);
+  assert.equal(navigationResponse.status, 200);
+  const navigationFlags = await navigationResponse.json();
+  assert.deepEqual(Object.keys(navigationFlags).sort(), ["bookings", "crm", "onboarding", "shop"]);
+  assert(Object.values(navigationFlags).every((value) => typeof value === "boolean"));
   const provision = {
     name: "Provisioned client",
     email: "provisioned@example.test",
@@ -381,10 +387,19 @@ try {
   for (const path of [
     "/dashboard",
     "/dashboard/pages",
-    "/dashboard/settings",
+    "/dashboard/settings/profile",
+    "/dashboard/settings/domain",
     "/dashboard/settings/client",
   ])
-    assert.equal((await request(path, "GET", null, client)).status, 200);
+    {
+      const response = await request(path, "GET", null, client);
+      assert.equal(response.status, 200, `Client screen: ${path} -> ${response.headers.get("location")}`);
+    }
+  for (const [path, destination] of [["/dashboard/settings", "/dashboard/settings/client"], ["/dashboard/marketing", "/dashboard/approvals"]]) {
+    const response = await request(path, "GET", null, client);
+    const html = await response.text();
+    assert(response.headers.get("location") === destination || (html.includes("NEXT_REDIRECT") && html.includes(destination)), `Direct scenario entry: ${path}`);
+  }
   let project = await get(client);
   const contacts = structuredClone(project);
   contacts.brand.name = "Demo website";
@@ -1066,6 +1081,7 @@ async function checkCompaniesAndSites({ owner, client, account }) {
     "/api/builder/sites",
     "/api/builder/catalog",
     "/api/builder/catalog/export",
+    "/api/builder/navigation",
   ])
     assert.equal(
       (await request(siteUrl(path), "GET", null, client)).status,
@@ -1248,6 +1264,7 @@ async function checkCustomDomains({ owner, client }) {
   );
   assert.equal(r.status, 201, "Owner creates a designer");
   const designer = await login(designerEmail, designerPassword);
+  assert.equal((await request(`/api/builder/navigation?site=${encodeURIComponent(second.id)}`, "GET", null, designer)).status, 403, "Designer cannot read customer module usage");
   assert.equal((await request(`/api/builder/payments?site=${second.id}`,"GET",null,designer)).status,403,"Designer cannot read merchant payment configuration");
   assert.equal((await request(`/api/builder/payments?site=${second.id}`,"PUT",{},designer)).status,403,"Designer cannot change merchant keys");
   assert.equal((await request(`/api/builder/payments?site=${second.id}`,"GET",null,client)).status,403,"Client cannot read another website payment configuration");

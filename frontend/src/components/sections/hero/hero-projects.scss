@@ -1,0 +1,86 @@
+.hero-projects {
+  padding-block: clamp(32px, 5vh, 64px);
+
+  &__intro {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 360px);
+    align-items: end;
+    gap: 20px 48px;
+    margin-bottom: clamp(24px, 4vh, 48px);
+
+    p { color: var(--color-muted); }
+  }
+
+  &__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: clamp(12px, 1.25vw, 24px);
+    height: clamp(440px, 62svh, 800px);
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  &__featured { grid-row: span 2; }
+
+  &__card {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: end;
+    height: 100%;
+    overflow: hidden;
+    border-radius: var(--radius);
+    background: #222;
+    color: #fff;
+    text-decoration: none;
+
+    img {
+      position: absolute;
+      inset: 0;
+      z-index: -2;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 450ms ease;
+    }
+
+    &::before {
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background: linear-gradient(0deg, rgb(0 0 0 / 80%), transparent 72%);
+      content: '';
+    }
+
+    &:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }
+
+    @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+      &:hover img { transform: scale(1.035); }
+    }
+  }
+
+  &__caption {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: end;
+    gap: 10px 16px;
+    width: 100%;
+    padding: clamp(16px, 2vw, 36px);
+    color: inherit;
+
+    .heading { margin-top: 6px; color: inherit; }
+  }
+
+  &__open { text-decoration: underline; text-underline-offset: 4px; }
+
+  @media (max-width: 760px) {
+    &__intro { grid-template-columns: 1fr; }
+    &__grid { grid-template-columns: 1fr; grid-template-rows: none; height: auto; }
+    &__featured { grid-row: auto; }
+    &__card { height: auto; min-height: 220px; aspect-ratio: 16 / 10; }
+    &__featured &__card { aspect-ratio: 5 / 4; }
+  }
+}

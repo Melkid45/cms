@@ -1,7 +1,17 @@
 "use client";
+import Link from "next/link";
+import { useSiteKey } from "@/components/admin/site-context";
+import { pageHref } from "@/lib/builder/i18n";
 import { useState } from "react";
 /* eslint-disable @next/next/no-img-element */
-import { ArrowUp, ArrowDown, Save, Globe } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowUp,
+  ArrowDown,
+  Save,
+  Globe,
+  ExternalLink,
+} from "lucide-react";
 import { useProject } from "@/lib/builder/client";
 import { safeUrl } from "@/lib/builder/catalog";
 import { sectionInfo } from "@/lib/builder/section-info";
@@ -19,20 +29,24 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/admin/page-header";
 import { EditorDisclosure } from "./editor-disclosure";
 export function ClientPageEditor({ initial }: { initial: CmsPage }) {
-  const { project } = useProject();
+  const { project, error } = useProject();
+  const siteKey = useSiteKey();
   const [page, setPage] = useState(() => structuredClone(initial));
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({});
   const { selectSection: selectFromPreview, clearSelection } =
-    usePreviewSelection((id) =>
-      setOpenSections((current) => ({ ...current, [id]: true })),
-    );
+    usePreviewSelection((id) => setOpenSections({ [id]: true }));
   const canEdit = page.clientAccess?.edit !== false;
   const draft = usePageDraft(page, setPage, project, initial, canEdit);
   const { busy, notice } = draft;
   const locked = page.sections
     .filter((section) => !canEdit || section.clientAccess?.reorder === false)
     .map((section) => section.id);
-  if (!project) return null;
+  if (!project)
+    return (
+      <p role={error ? "alert" : "status"} className="text-sm text-neutral-500">
+        {error || "Loading page…"}
+      </p>
+    );
   async function persist(publish: boolean) {
     if (!project) return;
     try {
@@ -49,18 +63,35 @@ export function ClientPageEditor({ initial }: { initial: CmsPage }) {
   }
   return (
     <div>
+      <Link
+        href="/dashboard/pages"
+        className="mb-5 inline-flex items-center gap-2 text-xs text-neutral-500"
+      >
+        <ArrowLeft className="size-4" /> Back to pages
+      </Link>
       <PageHeader
         title={page.title}
         action={
           <PreviewDialog
             project={project}
             sections={page.sections}
+            locale={page.locale}
             onSelectSection={canEdit ? selectFromPreview : undefined}
           />
         }
       />
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_260px]">
         <div className="min-w-0 space-y-4">
+          {!canEdit && (
+            <p className="rounded-xl bg-neutral-100 p-4 text-sm text-neutral-600">
+              This page is managed by your administrator.
+            </p>
+          )}
+          {!page.sections.length && (
+            <p className="rounded-xl bg-white p-8 text-sm text-neutral-500">
+              No content on this page yet.
+            </p>
+          )}
           <SortableSections
             sections={page.sections}
             lockedIds={locked}
@@ -84,7 +115,7 @@ export function ClientPageEditor({ initial }: { initial: CmsPage }) {
                       alt=""
                       className="h-14 w-20 shrink-0 rounded-md border bg-neutral-50 object-cover"
                     />
-                    <h2 className="flex-1 font-medium">
+                    <h2 className="min-w-0 flex-1 truncate font-medium">
                       {info.title}
                       <span className="mt-1 block text-xs font-normal text-neutral-400">
                         {info.family}
@@ -126,10 +157,8 @@ export function ClientPageEditor({ initial }: { initial: CmsPage }) {
                       open={!!openSections[section.id]}
                       onOpenChange={(open) => {
                         if (!open) clearSelection(section.id);
-                        setOpenSections((current) => ({
-                          ...current,
-                          [section.id]: open,
-                        }));
+                        if (open) clearSelection();
+                        setOpenSections(open ? { [section.id]: true } : {});
                       }}
                       className="rounded-none border-x-0 border-b-0"
                     >
@@ -146,18 +175,14 @@ export function ClientPageEditor({ initial }: { initial: CmsPage }) {
                         }
                       />
                     </EditorDisclosure>
-                  ) : (
-                    <p className="border-t p-4 text-xs text-neutral-500">
-                      This page is managed by your administrator.
-                    </p>
-                  )}
+                  ) : null}
                 </SortableSection>
               );
             })}
           </SortableSections>
         </div>
         <aside className="space-y-3 rounded-xl border bg-white p-5 xl:sticky xl:top-24">
-          <h2 className="mb-4 font-semibold">Save your changes</h2>
+          <h2 className="mb-4 font-semibold">Publishing</h2>
           <Button
             className="w-full"
             variant="outline"
@@ -173,6 +198,16 @@ export function ClientPageEditor({ initial }: { initial: CmsPage }) {
           >
             <Globe /> Publish changes
           </Button>
+          {(page.published || page.status === "Published") && (
+            <a
+              href={pageHref(project, siteKey, page)}
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-center gap-2 text-sm font-medium hover:underline"
+            >
+              <ExternalLink className="size-4" /> Open website
+            </a>
+          )}
           <p role="status" className="text-sm leading-6">
             {canEdit ? draft.label : "Read-only page"}
             <br />

@@ -21,13 +21,10 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  MoreHorizontal,
+  ShieldCheck,
 } from "lucide-react";
-import {
-  definitions,
-  definition,
-  createSection,
-  switchSection,
-} from "@/lib/builder/catalog";
+import { definitions, definition, createSection } from "@/lib/builder/catalog";
 import { useProject } from "@/lib/builder/client";
 import type { CmsPage, Project, Section } from "@/lib/builder/types";
 import { PageHeader } from "@/components/admin/page-header";
@@ -35,8 +32,16 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectOption } from "@/components/ui/select";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
+import { EditorDisclosure } from "./editor-disclosure";
 import { SectionEditor } from "./section-editor";
+import { StyleEditorDialog } from "./style-editor-dialog";
 import { PreviewDialog } from "./preview-dialog";
 import { usePreviewSelection } from "./use-preview-selection";
 import {
@@ -50,7 +55,10 @@ import { useAccess } from "@/components/admin/access-context";
 import { ClientPageEditor } from "./client-page-editor";
 import { usePageDraft } from "./use-page-draft";
 import { sectionInfo } from "@/lib/builder/section-info";
-import { SectionClientAccess, PageClientAccess } from "./client-access-editor";
+import {
+  SectionPermissionsDialog,
+  PageClientAccess,
+} from "./client-access-editor";
 const sectionDefinitions = definitions.filter(
   (d) => !["header", "footer"].includes(d.family),
 );
@@ -120,6 +128,7 @@ export function PageEditor({ slug }: { slug?: string }) {
 }
 function Editor({ initial, project }: { initial?: CmsPage; project: Project }) {
   const router = useRouter();
+  const { isOwner } = useAccess();
   const siteKey = useSiteKey();
   const [page, setPage] = useState<CmsPage>(
     initial
@@ -141,17 +150,43 @@ function Editor({ initial, project }: { initial?: CmsPage; project: Project }) {
           updatedAt: "",
         },
   );
+  const [seoOpen, setSeoOpen] = useState(
+    () =>
+      typeof window !== "undefined" && window.location.hash.startsWith("#seo-"),
+  );
+  useEffect(() => {
+    const revealSeo = () => {
+      if (window.location.hash.startsWith("#seo-")) {
+        setSeoOpen(true);
+        requestAnimationFrame(() => {
+          const field = document.getElementById(window.location.hash.slice(1));
+          field?.scrollIntoView({ block: "center" });
+          field?.focus({ preventScroll: true });
+        });
+      }
+    };
+    window.addEventListener("hashchange", revealSeo);
+    return () => window.removeEventListener("hashchange", revealSeo);
+  }, []);
+  const [permissionsId, setPermissionsId] = useState("");
+  const permissionsSection = page.sections.find(
+    (section) => section.id === permissionsId,
+  );
+  const [libraryOpen, setLibraryOpen] = useState(!initial?.sections.length);
   const [family, setFamily] = useState(""),
     [query, setQuery] = useState(""),
     // A fix link from the SEO check (#section-{id}) opens that section's editor.
     [editing, setEditing] = useState(() =>
-      typeof window !== "undefined" && window.location.hash.startsWith("#section-")
+      typeof window !== "undefined" &&
+      window.location.hash.startsWith("#section-")
         ? window.location.hash.slice("#section-".length)
         : "",
     );
   useEffect(() => {
     if (window.location.hash.startsWith("#section-"))
-      document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ block: "start" });
+      document
+        .getElementById(window.location.hash.slice(1))
+        ?.scrollIntoView({ block: "start" });
   }, []);
   const { selectSection: selectFromPreview, clearSelection } =
     usePreviewSelection(setEditing);
@@ -195,12 +230,21 @@ function Editor({ initial, project }: { initial?: CmsPage; project: Project }) {
       <PageHeader
         title={initial ? `Edit ${initial.title}` : "Create a page"}
         action={
-          <PreviewDialog
-            project={project}
-            sections={page.sections}
-            locale={page.locale}
-            onSelectSection={selectFromPreview}
-          />
+          <>
+            {isOwner && process.env.NODE_ENV === "development" && (
+              <StyleEditorDialog
+                project={project}
+                sections={page.sections}
+                locale={page.locale}
+              />
+            )}
+            <PreviewDialog
+              project={project}
+              sections={page.sections}
+              locale={page.locale}
+              onSelectSection={selectFromPreview}
+            />
+          </>
         }
       />
       <form
@@ -262,15 +306,27 @@ function Editor({ initial, project }: { initial?: CmsPage; project: Project }) {
             <CardHeader>
               <div className="flex items-center justify-between">
                 <CardTitle>Page sections</CardTitle>
-                <span className="text-xs text-neutral-400">
-                  {page.sections.length} sections
-                </span>
+                <div className="flex items-center gap-3">
+                  <span className="text-xs text-neutral-400">
+                    {page.sections.length} sections
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    aria-expanded={libraryOpen}
+                    aria-controls="page-section-library"
+                    onClick={() => setLibraryOpen((open) => !open)}
+                  >
+                    <Plus /> Add section
+                  </Button>
+                </div>
               </div>
             </CardHeader>
             <CardContent className="space-y-3">
               {!page.sections.length && (
                 <p className="rounded-lg border border-dashed p-10 text-center text-sm text-neutral-400">
-                  Choose your first section from the library below.
+                  Add your first section.
                 </p>
               )}
               <SortableSections
@@ -290,7 +346,9 @@ function Editor({ initial, project }: { initial?: CmsPage; project: Project }) {
                           className="h-16 w-24 rounded border bg-neutral-100 object-cover object-top"
                         />
                         <div className="min-w-0 flex-1">
-                          <p className="text-sm font-medium">{info.title}</p>
+                          <p className="truncate text-sm font-medium">
+                            {info.title}
+                          </p>
                           <p className="text-xs text-neutral-500">
                             {d.title} · {d.label}
                           </p>
@@ -315,117 +373,105 @@ function Editor({ initial, project }: { initial?: CmsPage; project: Project }) {
                         >
                           {editing === section.id ? "Close" : "Edit content"}
                         </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={`${section.hidden ? "Show" : "Hide"} section ${index + 1}`}
-                          onClick={() =>
-                            updateSection({
-                              ...section,
-                              hidden: !section.hidden,
-                            })
-                          }
-                        >
-                          {section.hidden ? <Eye /> : <EyeOff />}
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={`Duplicate section ${index + 1}`}
-                          onClick={() =>
-                            patch({
-                              sections: [
-                                ...page.sections.slice(0, index + 1),
-                                {
-                                  ...structuredClone(section),
-                                  id: crypto.randomUUID(),
-                                  ...(section.form ? {form:{...structuredClone(section.form),id:crypto.randomUUID()}} : {}),
-                                },
-                                ...page.sections.slice(index + 1),
-                              ],
-                            })
-                          }
-                        >
-                          <Copy />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          disabled={!index}
-                          aria-label={`Move section ${index + 1} up`}
-                          onClick={() => move(index, -1)}
-                        >
-                          <ArrowUp />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          disabled={index === page.sections.length - 1}
-                          aria-label={`Move section ${index + 1} down`}
-                          onClick={() => move(index, 1)}
-                        >
-                          <ArrowDown />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={`Remove section ${index + 1}`}
-                          onClick={() =>
-                            patch({
-                              sections: page.sections.filter(
-                                (s) => s.id !== section.id,
-                              ),
-                            })
-                          }
-                        >
-                          <Trash2 />
-                        </Button>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger
+                            render={
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-sm"
+                                aria-label={`Section ${index + 1} actions`}
+                              />
+                            }
+                          >
+                            <MoreHorizontal />
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="min-w-48">
+                            <DropdownMenuItem
+                              onClick={() => setPermissionsId(section.id)}
+                            >
+                              <ShieldCheck /> Client permissions
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              aria-label={`${section.hidden ? "Show" : "Hide"} section ${index + 1}`}
+                              onClick={() =>
+                                updateSection({
+                                  ...section,
+                                  hidden: !section.hidden,
+                                })
+                              }
+                            >
+                              {section.hidden ? <Eye /> : <EyeOff />}
+                              {section.hidden ? "Show section" : "Hide section"}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              aria-label={`Duplicate section ${index + 1}`}
+                              onClick={() =>
+                                patch({
+                                  sections: [
+                                    ...page.sections.slice(0, index + 1),
+                                    {
+                                      ...structuredClone(section),
+                                      id: crypto.randomUUID(),
+                                      ...(section.form
+                                        ? {
+                                            form: {
+                                              ...structuredClone(section.form),
+                                              id: crypto.randomUUID(),
+                                            },
+                                          }
+                                        : {}),
+                                    },
+                                    ...page.sections.slice(index + 1),
+                                  ],
+                                })
+                              }
+                            >
+                              <Copy />
+                              Duplicate section
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              disabled={!index}
+                              aria-label={`Move section ${index + 1} up`}
+                              onClick={() => move(index, -1)}
+                            >
+                              <ArrowUp />
+                              Move up
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              disabled={index === page.sections.length - 1}
+                              aria-label={`Move section ${index + 1} down`}
+                              onClick={() => move(index, 1)}
+                            >
+                              <ArrowDown />
+                              Move down
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              variant="destructive"
+                              aria-label={`Remove section ${index + 1}`}
+                              onClick={() =>
+                                patch({
+                                  sections: page.sections.filter(
+                                    (s) => s.id !== section.id,
+                                  ),
+                                })
+                              }
+                            >
+                              <Trash2 />
+                              Remove section
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </div>
                       {editing === section.id && (
                         <div
                           id={`section-${section.id}`}
                           className="space-y-4 border-t bg-neutral-50/60 p-4"
                         >
-                          <div className="grid gap-2">
-                            <Label>Variation</Label>
-                            <Select
-                              value={section.variant}
-                              onValueChange={(variant) => {
-                                if (
-                                  section.collections &&
-                                  !definition(variant)?.repeaters?.length &&
-                                  !confirm(
-                                    "This variation uses a fixed composition. Custom card lists will be replaced. Continue?",
-                                  )
-                                )
-                                  return;
-                                updateSection(switchSection(section, variant));
-                              }}
-                            >
-                              {sectionDefinitions
-                                .filter((v) => v.family === d.family)
-                                .map((v) => (
-                                  <SelectOption key={v.id} value={v.id}>
-                                    {v.label}
-                                  </SelectOption>
-                                ))}
-                            </Select>
-                            <p className="text-xs text-neutral-500">
-                              Custom content is carried over to matching fields.
-                              Preview after changing a layout.
-                            </p>
-                          </div>
                           <SectionEditor
                             availableSections={page.sections}
-                            section={section}
-                            onChange={updateSection}
-                          />
-                          <SectionClientAccess
                             section={section}
                             onChange={updateSection}
                           />
@@ -437,129 +483,142 @@ function Editor({ initial, project }: { initial?: CmsPage; project: Project }) {
               </SortableSections>
             </CardContent>
           </Card>
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <CardTitle>
-                  {family
-                    ? `${sectionDefinitions.find((d) => d.family === family)?.title} variations`
-                    : "Section library"}
-                </CardTitle>
-                {family && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setFamily("")}
-                  >
-                    <ArrowLeft />
-                    All sections
-                  </Button>
+          <div id="page-section-library" hidden={!libraryOpen}>
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <CardTitle>
+                    {family
+                      ? `${sectionDefinitions.find((d) => d.family === family)?.title} variations`
+                      : "Section library"}
+                  </CardTitle>
+                  {family && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setFamily("")}
+                    >
+                      <ArrowLeft />
+                      All sections
+                    </Button>
+                  )}
+                </div>
+              </CardHeader>
+              <CardContent>
+                {!family && (
+                  <Input
+                    className="mb-4"
+                    placeholder="Search sections"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                  />
                 )}
-              </div>
-              <p className="text-xs text-neutral-500">
-                Only the new approved library. Click a variation to add it.
-              </p>
-            </CardHeader>
-            <CardContent>
-              {!family && (
-                <Input
-                  className="mb-4"
-                  placeholder="Search sections"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                />
-              )}
-              <div className="grid gap-4 md:grid-cols-2">
-                {family
-                  ? sectionDefinitions
-                      .filter((d) => d.family === family)
-                      .map((d) => (
-                        <div
-                          key={d.id}
-                          className="overflow-hidden rounded-xl border bg-white"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const section = createSection(d.id);
-                              patch({ sections: [...page.sections, section] });
-                              setEditing(section.id);
-                              setNotice(`${d.title} · ${d.label} added.`);
-                            }}
-                            className="w-full text-left transition hover:bg-neutral-50"
+                <div className="grid gap-4 md:grid-cols-2">
+                  {family
+                    ? sectionDefinitions
+                        .filter((d) => d.family === family)
+                        .map((d) => (
+                          <div
+                            key={d.id}
+                            className="overflow-hidden rounded-xl border bg-white"
                           >
-                            <img
-                              src={d.thumbnail}
-                              alt={`${d.title} — ${d.label}`}
-                              className="aspect-[16/10] w-full bg-neutral-100 object-contain"
-                              loading="lazy"
-                            />
-                            <span className="flex items-center justify-between border-t p-4">
-                              <span>
-                                <span className="block text-sm font-medium">
-                                  {d.label}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const section = createSection(d.id);
+                                patch({
+                                  sections: [...page.sections, section],
+                                });
+                                setEditing(section.id);
+                                setLibraryOpen(false);
+                                requestAnimationFrame(() =>
+                                  document
+                                    .getElementById(`section-${section.id}`)
+                                    ?.scrollIntoView({
+                                      block: "nearest",
+                                      behavior: "smooth",
+                                    }),
+                                );
+                                setNotice(`${d.title} · ${d.label} added.`);
+                              }}
+                              className="w-full text-left transition hover:bg-neutral-50"
+                            >
+                              <img
+                                src={d.thumbnail}
+                                alt={`${d.title} — ${d.label}`}
+                                className="aspect-[16/10] w-full bg-neutral-100 object-contain"
+                                loading="lazy"
+                              />
+                              <span className="flex items-center justify-between border-t p-4">
+                                <span>
+                                  <span className="block text-sm font-medium">
+                                    {d.label}
+                                  </span>
                                 </span>
-                                <span className="text-xs text-neutral-400">
-                                  {d.id}
-                                </span>
+                                <Plus className="size-4" />
                               </span>
-                              <Plus className="size-4" />
-                            </span>
-                          </button>
-                          <a
-                            href={`/library/${d.id}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="flex items-center justify-center gap-2 border-t p-2.5 text-xs text-neutral-500 hover:text-black"
-                          >
-                            <ExternalLink className="size-3.5" />
-                            Preview at full size
-                          </a>
-                        </div>
-                      ))
-                  : families
-                      .filter((f) => f.includes(query.toLowerCase()))
-                      .map((f) => {
-                        const list = sectionDefinitions.filter(
-                          (d) => d.family === f,
-                        );
-                        return (
-                          <button
-                            key={f}
-                            type="button"
-                            onClick={() => setFamily(f)}
-                            className="overflow-hidden rounded-xl border bg-white text-left transition hover:border-black"
-                          >
-                            <img
-                              src={list[0].thumbnail}
-                              alt={list[0].title}
-                              className="aspect-[16/9] w-full bg-neutral-100 object-contain"
-                              loading="lazy"
-                            />
-                            <span className="flex items-center justify-between border-t p-4">
-                              <span>
-                                <span className="block text-sm font-medium">
-                                  {list[0].title}
+                            </button>
+                            <a
+                              href={`/library/${d.id}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="flex items-center justify-center gap-2 border-t p-2.5 text-xs text-neutral-500 hover:text-black"
+                            >
+                              <ExternalLink className="size-3.5" />
+                              Preview at full size
+                            </a>
+                          </div>
+                        ))
+                    : families
+                        .filter((f) => f.includes(query.toLowerCase()))
+                        .map((f) => {
+                          const list = sectionDefinitions.filter(
+                            (d) => d.family === f,
+                          );
+                          return (
+                            <button
+                              key={f}
+                              type="button"
+                              onClick={() => setFamily(f)}
+                              className="overflow-hidden rounded-xl border bg-white text-left transition hover:border-black"
+                            >
+                              <img
+                                src={list[0].thumbnail}
+                                alt={list[0].title}
+                                className="aspect-[16/9] w-full bg-neutral-100 object-contain"
+                                loading="lazy"
+                              />
+                              <span className="flex items-center justify-between border-t p-4">
+                                <span>
+                                  <span className="block text-sm font-medium">
+                                    {list[0].title}
+                                  </span>
+                                  <span className="text-xs text-neutral-400">
+                                    {list.length} variations
+                                  </span>
                                 </span>
-                                <span className="text-xs text-neutral-400">
-                                  {list.length} variations
-                                </span>
+                                <ChevronRight className="size-4" />
                               </span>
-                              <ChevronRight className="size-4" />
-                            </span>
-                          </button>
-                        );
-                      })}
-              </div>
-            </CardContent>
-          </Card>
-          <SeoPanel
-            page={page}
-            project={project}
-            siteKey={siteKey}
-            onChange={(seo) => patch({ seo })}
-          />
+                            </button>
+                          );
+                        })}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+          <EditorDisclosure
+            title="SEO"
+            open={seoOpen}
+            onOpenChange={setSeoOpen}
+          >
+            <SeoPanel
+              page={page}
+              project={project}
+              siteKey={siteKey}
+              onChange={(seo) => patch({ seo })}
+            />
+          </EditorDisclosure>
         </div>
         <aside className="space-y-5 xl:sticky xl:top-24">
           <Card>
@@ -617,10 +676,7 @@ function Editor({ initial, project }: { initial?: CmsPage; project: Project }) {
                 <br />
                 {notice}
               </p>
-              <p className="text-xs leading-5 text-neutral-400">
-                Save draft keeps the live website unchanged. Publish applies
-                your current version.
-              </p>
+
               <VersionHistory
                 page={page}
                 onRestore={(version) => {
@@ -651,6 +707,11 @@ function Editor({ initial, project }: { initial?: CmsPage; project: Project }) {
           />
         </aside>
       </form>
+      <SectionPermissionsDialog
+        section={permissionsSection}
+        onClose={() => setPermissionsId("")}
+        onChange={updateSection}
+      />
     </div>
   );
 }

@@ -3,7 +3,7 @@
 // (type stripping); they only have type imports. Run: npm run test:domains (OFFLINE=1 skips DoH).
 import assert from "node:assert/strict";
 import { domainToASCII } from "node:url";
-import { normalizeDomain, isApex, registrable, relativeName, rootedHref, isAdminHost } from "../src/lib/builder/domains/names.ts";
+import { domainSummary, normalizeDomain, isApex, registrable, relativeName, rootedHref, isAdminHost } from "../src/lib/builder/domains/names.ts";
 import { checkNameservers, checkRecords, cloudflareIp, dohResolver, scanRecords } from "../src/lib/builder/domains/dns.ts";
 
 // ---- names
@@ -164,3 +164,16 @@ if (!process.env.OFFLINE) {
   assert.ok(scan.some((r) => r.type === "MX") && scan.some((r) => r.label.startsWith("SPF")), "live scan finds MX + SPF");
   console.log(`PASS: live DoH example.com A = ${a.join(", ")}; gmail.com NS = ${ns.join(", ")}; MX = ${mx.length}; live scan = ${scan.length} records; unknown name = no records.`);
 }
+
+// Onboarding reads a small summary of the same domain records as Settings.
+assert.equal(domainSummary([]), null);
+assert.deepEqual(domainSummary([{ domain: "pending.com", primary: true, status: "pending" }]), { name: "pending.com", connected: false });
+assert.deepEqual(domainSummary([
+  { domain: "pending.com", primary: true, status: "pending" },
+  { domain: "live.com", primary: false, status: "active" },
+]), { name: "live.com", connected: true });
+assert.deepEqual(domainSummary([
+  { domain: "other.com", primary: false, status: "active" },
+  { domain: "main.com", primary: true, status: "active" },
+]), { name: "main.com", connected: true });
+console.log("PASS onboarding domain summary");
