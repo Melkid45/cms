@@ -3,7 +3,7 @@ import { preserveReserves } from "./inventory";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { withDoc } from "../doc-store";
-import { StoreError } from "../server";
+import { readProject, StoreError } from "../server";
 import { LOCALES, pagePrefix, type Locale } from "../i18n";
 import type { Project } from "../types";
 import { PRODUCT_BLOCK } from "./apply";
@@ -101,15 +101,15 @@ const textSchema = z.object({
 });
 const localized = (max: number) =>
   z.partialRecord(z.enum(LOCALES), z.string().trim().max(max)).default({});
+const isBlobImage = (url: string) =>
+  /^https:\/\/[a-z0-9-]+\.public\.blob\.vercel-storage\.com\/cms-media\/[a-z0-9-]+\/[a-z0-9-]+\.webp$/i.test(url);
+
 const mediaImages = z
   .array(
-    z
-      .string()
-      .max(2000)
-      .refine(
-        (u) => u.startsWith("/") && !u.startsWith("//"),
-        "Choose photos from the media library.",
-      ),
+    z.string().max(2000).refine(
+      (url) => (url.startsWith("/") && !url.startsWith("//")) || isBlobImage(url),
+      "Choose photos from the media library.",
+    ),
   )
   .max(LIMITS.images)
   .default([]);
@@ -153,18 +153,7 @@ export const productInput = z.object({
   oldPrice: money.nullable().default(null),
   stock: z.enum(STOCK).default("in_stock"),
   qty: z.number().int().min(0).max(1_000_000).nullable().default(null),
-  images: z
-    .array(
-      z
-        .string()
-        .max(2000)
-        .refine(
-          (u) => u.startsWith("/") && !u.startsWith("//"),
-          "Choose photos from the media library.",
-        ),
-    )
-    .max(LIMITS.images)
-    .default([]),
+  images: mediaImages,
   hidden: z.boolean().default(false),
   filters: z
     .record(z.string().regex(/^[a-z0-9-]{1,40}$/), z.string().trim().max(1000))
@@ -263,7 +252,19 @@ function checkAgainstSite(
     )
   )
     throw new StoreError("Each product and variation needs a unique SKU.");
+  const images = [...input.images, ...input.variants.flatMap((variant) => variant.images)];
   const current = catalog.products.find((p) => p.id === id);
+  const existingImages = new Set([
+    ...(current?.images ?? []),
+    ...(current?.variants ?? []).flatMap((variant) => variant.images),
+  ]);
+  if (images.some((url) =>
+    isBlobImage(url) &&
+    !existingImages.has(url) &&
+    !project.media.some((asset) => asset.url === url && asset.mime.startsWith("image/")),
+  )) {
+    throw new StoreError("Choose photos from this website's media library.");
+  }
   if (current) {
     if (
       (current.reserved || 0) > 0 &&
@@ -572,7 +573,9 @@ export async function importProducts(
 
 // AI photo from Generate Any Tool: puts the image first (main photo), keeps up to the limit.
 export async function setMainImage(siteId: string, id: string, url: string) {
-  if (!url.startsWith("/") || url.startsWith("//")) throw new StoreError("Choose photos from the media library.");
+  const project = await readProject(siteId);
+  if (!project.media.some((asset) => asset.url === url && asset.mime.startsWith("image/")))
+    throw new StoreError("Choose photos from this website's media library.");
   return mutate(siteId, (catalog) => {
     const product = catalog.products.find((p) => p.id === id);
     if (!product) throw new StoreError("Product not found.", 404);
