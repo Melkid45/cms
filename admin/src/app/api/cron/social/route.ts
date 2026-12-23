@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
+import { collectAllTelegram } from "@/lib/builder/chat";
 import { errorResponse } from "@/lib/builder/server";
 import { publishDuePosts } from "@/lib/builder/social/publish";
 
@@ -19,6 +20,8 @@ export async function GET(request: Request) {
   )
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   try {
+    // Chat answers written in Telegram while nobody had the chat open.
+    await collectAllTelegram();
     return Response.json(await publishDuePosts(), {
       headers: { "Cache-Control": "no-store" },
     });

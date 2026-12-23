@@ -6,7 +6,7 @@ import { withSite } from "@/lib/builder/site-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { Toolbar, chip, rowLine, subPanel } from "@/components/admin/admin-panel";
+import { Segmented, Toolbar, rowLine, subPanel } from "@/components/admin/admin-panel";
 import {
   api,
   field,
@@ -92,21 +92,15 @@ export function RequestsAdmin({
     <div>
       <Toolbar>
         {lead}
-        {(
-          [
+        <Segmented
+          active={filter}
+          onSelect={(id) => setFilter(id as typeof filter)}
+          items={[
             ["open", "Open"],
             ["done", "Closed"],
             ["all", "All"],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            onClick={() => setFilter(id)}
-            className={chip(filter === id)}
-          >
-            {label}
-          </button>
-        ))}
+          ]}
+        />
       </Toolbar>
       {error && (
         <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">

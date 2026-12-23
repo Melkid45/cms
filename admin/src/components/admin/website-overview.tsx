@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useProject } from "@/lib/builder/client";
 import { useAccess } from "@/components/admin/access-context";
 import Submissions from "@/components/admin/inbox";
-import { ChangeRequests } from "@/components/admin/change-requests";
+import { ClientDashboard } from "@/components/admin/client-dashboard";
 import { CrmOverview } from "@/components/admin/crm/crm-overview";
 import { definitions } from "@/lib/builder/catalog";
 import {
@@ -71,17 +71,8 @@ export function WebsiteOverview() {
       status: page.status,
       slug: page.slug,
     }));
-  // Clients also get change requests; designers keep the enquiries overview.
-  if (!isOwner && !canDesign)
-    return (
-      <>
-        <CrmOverview />
-        <Submissions overview />
-        <div className="mt-8">
-          <ChangeRequests />
-        </div>
-      </>
-    );
+  // Clients: visits and latest enquiries; designers keep the enquiries overview.
+  if (!isOwner && !canDesign) return <ClientDashboard />;
   if (!isOwner) return <Submissions overview />;
   return (
     <AdminPanel

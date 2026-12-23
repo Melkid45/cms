@@ -1,9 +1,9 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, List, Plus, RefreshCw, Settings2, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { withSite } from "@/lib/builder/site-client";
 import { useAccess } from "@/components/admin/access-context";
-import { AdminPanel, chip } from "@/components/admin/admin-panel";
+import { AdminPanel, Segmented } from "@/components/admin/admin-panel";
 import { Button } from "@/components/ui/button";
 import { card, field, label, Dialog, ErrorLine } from "@/components/admin/crm/crm-ui";
 import { BookingSettingsForm } from "./booking-settings";
@@ -117,25 +117,16 @@ export function Bookings() {
       title="Bookings"
       toolbar={
         <>
-          <nav className="flex gap-2.5 overflow-x-auto" aria-label="Bookings">
-        {(
-          [
-            ["calendar", "Calendar", CalendarDays],
-            ["list", "List", List],
-            ["settings", "Services & hours", Settings2],
-          ] as const
-        ).map(([key, text, Icon]) => (
-          <button
-            key={key}
-            type="button"
-            aria-pressed={tab === key}
-            onClick={() => setTab(key)}
-            className={cn(chip(tab === key), "shrink-0 gap-2")}
-          >
-            <Icon className="size-4" /> {text}
-          </button>
-        ))}
-          </nav>
+          <Segmented
+            className="max-w-full overflow-x-auto"
+            active={tab}
+            onSelect={(id) => setTab(id as typeof tab)}
+            items={[
+              ["calendar", "Calendar"],
+              ["list", "List"],
+              ["settings", "Services & hours"],
+            ]}
+          />
           {actions}
         </>
       }
@@ -244,13 +235,13 @@ function Calendar({
     <div className={cn(card, "p-3 sm:p-5")}>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="flex gap-1">
-          <Button size="icon-sm" variant="outline" className="bg-white" aria-label="Previous" onClick={() => setDate(addDays(date, view === "day" ? -1 : -7))}>
+          <Button size="icon" variant="outline" className="bg-[#fff]" aria-label="Previous" onClick={() => setDate(addDays(date, view === "day" ? -1 : -7))}>
             <ChevronLeft />
           </Button>
-          <Button size="sm" variant="outline" className="bg-white" onClick={() => setDate(data.today)}>
+          <Button variant="outline" className="bg-[#fff]" onClick={() => setDate(data.today)}>
             Today
           </Button>
-          <Button size="icon-sm" variant="outline" className="bg-white" aria-label="Next" onClick={() => setDate(addDays(date, view === "day" ? 1 : 7))}>
+          <Button size="icon" variant="outline" className="bg-[#fff]" aria-label="Next" onClick={() => setDate(addDays(date, view === "day" ? 1 : 7))}>
             <ChevronRight />
           </Button>
         </div>
@@ -268,13 +259,7 @@ function Calendar({
             ))}
           </select>
         )}
-        <div className="flex gap-1 rounded-lg bg-neutral-100 p-1">
-          {(["day", "week"] as const).map((v) => (
-            <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={cn("rounded-md px-3 py-1 text-sm capitalize", view === v ? "bg-white shadow-sm" : "text-neutral-500")}>
-              {v}
-            </button>
-          ))}
-        </div>
+        <Segmented onGrey active={view} onSelect={(v) => setView(v as "day" | "week")} items={[["day", "Day"], ["week", "Week"]]} />
       </div>
       <div className="overflow-x-auto">
         <div className="grid min-w-[560px]" style={{ gridTemplateColumns: `52px repeat(${columns.length}, minmax(120px, 1fr))` }}>

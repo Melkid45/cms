@@ -3,21 +3,14 @@
 import { useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { definitions } from "@/lib/builder/catalog";
-import { AdminPanel } from "@/components/admin/admin-panel";
-import { Input } from "@/components/ui/input";
+import { AdminPanel, SearchField } from "@/components/admin/admin-panel";
 export default function Content() {
   const [query, setQuery] = useState("");
   return (
     <AdminPanel
       title="Section library"
+      toolbar={<SearchField label="Search section library" placeholder="Search sections and layouts" value={query} onChange={setQuery} />}
     >
-      <Input
-        placeholder="Search sections and layouts"
-        aria-label="Search section library"
-        className="mb-6 max-w-sm"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-      />
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
         {definitions
           .filter((d) =>

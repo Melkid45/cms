@@ -131,6 +131,8 @@ export interface Brand {
   name: string;
   logo: string;
   footerLogo: string;
+  // Browser tab icon of the website; empty = the CMS icon.
+  favicon?: string;
   primary: string;
   secondary: string;
   alternative: string;

@@ -1,5 +1,6 @@
 import "server-only";
 import { definition } from "../catalog";
+import { rootedHref } from "../domains/names";
 import { pageHref, translationsOf } from "../i18n";
 import type { CmsPage, Project, Section } from "../types";
 import type { PostFields, SourceOption } from "./shared";
@@ -105,13 +106,12 @@ const view = (page: CmsPage) =>
 export function sourceOptions(
   project: Project,
   siteKey: string,
-  baseUrl: string,
+  // Links in posts lead only to the client's own domain, never to the admin address.
+  domain: string | null,
 ): SourceOption[] {
   const pages = project.pages.filter((p) => !p.deletedAt);
-  const absolute = (path: string) =>
-    path.startsWith("http") ? path : baseUrl.replace(/\/$/, "") + path;
   const linkOf = (page: CmsPage) =>
-    absolute(pageHref(project, siteKey, page));
+    domain ? `https://${domain}${rootedHref(project, siteKey, pageHref(project, siteKey, page))}` : "";
   // Internal /site/{key}/{slug} links → the target page's real public URL.
   const targetOf = (link: string) => {
     const slug = link.split("?")[0].split("#")[0].split("/").filter(Boolean).pop();

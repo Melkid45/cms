@@ -21,7 +21,7 @@ export type SuggestionType = keyof typeof SUGGESTION_TYPES;
 // What one change does. "seo" = page.seo field; "field" = a section / card value;
 // "faq-add" = new cards in an existing FAQ list; "section-add" = a new FAQ section.
 export type ChangeTarget =
-  | { kind: "seo"; field: "title" | "description" }
+  | { kind: "seo"; field: "title" | "description" | "keywords" }
   | ({ kind: "field" } & FieldTarget)
   | {
       kind: "faq-add";

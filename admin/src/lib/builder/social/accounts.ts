@@ -8,7 +8,7 @@ import {
 } from "node:crypto";
 import { withDoc } from "../doc-store";
 import { StoreError } from "../server";
-import type { ConnectionStatus, Network } from "./shared";
+import { NETWORKS, type ConnectionStatus, type Network } from "./shared";
 
 // Connected social accounts of one website (owner only). Tokens are AES-256-GCM
 // encrypted with a key derived from CMS_AUTH_SECRET, stored in `social-accounts:{siteId}`
@@ -30,11 +30,13 @@ export const TIKTOK_SCOPES = ["user.info.basic", "video.publish", "video.upload"
 
 export const metaConfigured = () =>
   !!(process.env.SOCIAL_META_APP_ID && process.env.SOCIAL_META_APP_SECRET);
+// One service for all three networks (zernio.ts); replaces the two apps above when its key is set.
+export const zernioEnabled = () => !!process.env.ZERNIO_API_KEY;
 export const tiktokConfigured = () =>
   !!(process.env.SOCIAL_TIKTOK_CLIENT_KEY && process.env.SOCIAL_TIKTOK_CLIENT_SECRET);
 // Public https address of the admin (redirect URIs and image URLs for the networks).
 export function publicBase() {
-  const base = (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/$/, "");
+  const base = (process.env.SOCIAL_PUBLIC_URL || process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/$/, "");
   return /^https:\/\//.test(base) ? base : "";
 }
 export const redirectUri = (provider: "meta" | "tiktok") =>
@@ -47,6 +49,7 @@ interface MetaPage {
   instagram?: { id: string; username: string };
 }
 export interface SocialAccounts {
+  zernio?: { profileId: string; accounts: Partial<Record<Network, { id: string; name: string }>> };
   meta?: {
     connectedAt: string;
     pages: MetaPage[];
@@ -93,6 +96,14 @@ export function unseal(value: string) {
 // What the dashboard may know: configured / connected / account name, never tokens.
 export async function connectionStatus(siteId: string): Promise<ConnectionStatus[]> {
   const data = await accountsStore(siteId, (d) => d, false);
+  if (zernioEnabled())
+    return NETWORKS.map((network) => ({
+      network,
+      configured: !!publicBase(),
+      connected: !!data.zernio?.accounts[network],
+      account: data.zernio?.accounts[network]?.name,
+      connect: `zernio?network=${network}`,
+    }));
   const page = data.meta?.pages.find((p) => p.id === data.meta?.pageId);
   return [
     {
@@ -100,18 +111,21 @@ export async function connectionStatus(siteId: string): Promise<ConnectionStatus
       configured: metaConfigured() && !!publicBase(),
       connected: metaConfigured() && !!page?.instagram && !!data.meta?.instagram,
       account: page?.instagram ? `@${page.instagram.username}` : undefined,
+      connect: "meta",
     },
     {
       network: "facebook",
       configured: metaConfigured() && !!publicBase(),
       connected: metaConfigured() && !!page,
       account: page?.name,
+      connect: "meta",
     },
     {
       network: "tiktok",
       configured: tiktokConfigured() && !!publicBase(),
       connected: tiktokConfigured() && !!data.tiktok,
       account: data.tiktok?.name,
+      connect: "tiktok",
     },
   ];
 }
@@ -124,6 +138,7 @@ export async function connected(siteId: string, network: Network) {
 export async function accountsOverview(siteId: string) {
   const data = await accountsStore(siteId, (d) => d, false);
   return {
+    zernio: zernioEnabled(),
     meta: {
       configured: metaConfigured(),
       connectedAt: data.meta?.connectedAt,
@@ -157,18 +172,28 @@ const oauthStore = <T>(fn: (data: { pending: Pending[] }) => T) =>
   withDoc<{ pending: Pending[] }, T>("social-oauth", () => ({ pending: [] }), fn);
 export const STATE_COOKIE = "cms_social_state";
 
-export async function startOAuth(siteId: string, provider: "meta" | "tiktok") {
-  if (!publicBase())
-    throw new StoreError("Set NEXT_PUBLIC_SITE_URL to the https address of the admin.", 503);
-  if (provider === "meta" ? !metaConfigured() : !tiktokConfigured())
-    throw new StoreError("The app credentials are not configured on the server.", 503);
-  const state = randomBytes(24).toString("base64url");
+// A connection comes back to the screen where it started; the state carries it.
+const SCREENS: Record<string, string> = { posts: "social", auto: "social/auto", settings: "settings/social" };
+export const screenOf = (from: string | null) => (from && Object.hasOwn(SCREENS, from) ? from : "settings");
+export const backTo = (state: string | null, result: string) =>
+  `${publicBase()}/dashboard/${SCREENS[screenOf((state || "").split("_")[0])]}?result=${encodeURIComponent(result)}`;
+export async function newState(siteId: string, provider: string, from: string) {
+  const state = `${screenOf(from)}_${randomBytes(24).toString("base64url")}`;
   await oauthStore((data) => {
     data.pending = data.pending
       .filter((p) => p.expires > Date.now())
       .slice(-20)
       .concat({ state, siteId, provider, expires: Date.now() + 10 * 60_000 });
   });
+  return state;
+}
+
+export async function startOAuth(siteId: string, provider: "meta" | "tiktok", from: string) {
+  if (!publicBase())
+    throw new StoreError("Set NEXT_PUBLIC_SITE_URL to the https address of the admin.", 503);
+  if (provider === "meta" ? !metaConfigured() : !tiktokConfigured())
+    throw new StoreError("The app credentials are not configured on the server.", 503);
+  const state = await newState(siteId, provider, from);
   const url =
     provider === "meta"
       ? `${META_DIALOG}?${new URLSearchParams({
@@ -188,7 +213,7 @@ export async function startOAuth(siteId: string, provider: "meta" | "tiktok") {
   return { url, state };
 }
 
-async function takeState(state: string, cookie: string | undefined, provider: string) {
+export async function takeState(state: string, cookie: string | undefined, provider: string) {
   const a = Buffer.from(state),
     b = Buffer.from(cookie || "");
   if (!state || a.length !== b.length || !timingSafeEqual(a, b))
@@ -198,9 +223,9 @@ async function takeState(state: string, cookie: string | undefined, provider: st
     data.pending = data.pending.filter((p) => p.state !== state);
     return found;
   });
-  if (!pending || pending.provider !== provider || pending.expires < Date.now())
+  if (!pending || pending.provider.split(":")[0] !== provider || pending.expires < Date.now())
     throw new StoreError("The sign-in link expired. Start again.", 400);
-  return pending.siteId;
+  return pending;
 }
 
 async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
@@ -218,7 +243,7 @@ async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export async function finishMeta(code: string, state: string, cookie?: string) {
-  const siteId = await takeState(state, cookie, "meta");
+  const { siteId } = await takeState(state, cookie, "meta");
   const app = {
     client_id: process.env.SOCIAL_META_APP_ID!,
     client_secret: process.env.SOCIAL_META_APP_SECRET!,
@@ -264,7 +289,7 @@ export async function finishMeta(code: string, state: string, cookie?: string) {
 }
 
 export async function finishTikTok(code: string, state: string, cookie?: string) {
-  const siteId = await takeState(state, cookie, "tiktok");
+  const { siteId } = await takeState(state, cookie, "tiktok");
   const token = await tiktokToken({
     grant_type: "authorization_code",
     code,

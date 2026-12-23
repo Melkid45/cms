@@ -7,15 +7,17 @@ import { AdminPanel } from "@/components/admin/admin-panel";
 import { overdue, type Stage } from "@/lib/builder/crm/shared";
 import type { TelegramStatus } from "@/lib/builder/crm/telegram";
 import { CrmTabs, ErrorLine, card, field, label } from "./crm-ui";
+import { cn } from "@/lib/utils";
 import { crmRequest, formatDate, useCrm } from "./use-crm";
 
+const white = cn(field, "bg-[#fff]!");
 export function CrmSettings() {
   const crm = useCrm();
   return (
     <AdminPanel
       title="CRM settings"
+      toolbar={<CrmTabs overdue={crm.data?.tasks.filter((t) => overdue(t)).length ?? 0} />}
     >
-      <CrmTabs overdue={crm.data?.tasks.filter((t) => overdue(t)).length ?? 0} />
       <div className="grid gap-5 xl:grid-cols-2">
         <TelegramSettings />
         <div className="space-y-5">
@@ -100,7 +102,7 @@ function TelegramSettings() {
           <label className={label} htmlFor="tg-token">Bot token</label>
           <input
             id="tg-token"
-            className={field}
+            className={white}
             type="password"
             autoComplete="off"
             value={token}
@@ -111,7 +113,7 @@ function TelegramSettings() {
         <div>
           <label className={label} htmlFor="tg-chat">Chat id</label>
           <div className="flex gap-2">
-            <input id="tg-chat" className={field} value={chatId} onChange={(e) => setChatId(e.target.value)} placeholder="123456789" />
+            <input id="tg-chat" className={white} value={chatId} onChange={(e) => setChatId(e.target.value)} placeholder="123456789" />
             <Button
               variant="outline"
               disabled={busy}
@@ -222,7 +224,7 @@ function PipelineSettings({ crm }: { crm: ReturnType<typeof useCrm> }) {
         <label className="mt-4 flex items-center justify-between gap-4 text-sm">
           <span>Currency of new deals</span>
           <select
-            className={`${field} max-w-28`}
+            className={`${white} max-w-28`}
             value={data.settings.currency}
             disabled={busy}
             onChange={(e) => void act({ action: "settings.save", revision: data.settingsRevision, settings: { ...data.settings, currency: e.target.value } })}
@@ -240,8 +242,8 @@ function PipelineSettings({ crm }: { crm: ReturnType<typeof useCrm> }) {
         <div className="mt-4 space-y-2">
           {list.map((s, i) => (
             <div key={s.id || i} className="flex items-center gap-2">
-              <input aria-label="Stage name" className={field} value={s.name} maxLength={40} onChange={(e) => edit(list.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
-              <select aria-label="Stage type" className={`${field} w-28`} value={s.kind} onChange={(e) => edit(list.map((x, j) => (j === i ? { ...x, kind: e.target.value as Stage["kind"] } : x)))}>
+              <input aria-label="Stage name" className={white} value={s.name} maxLength={40} onChange={(e) => edit(list.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
+              <select aria-label="Stage type" className={`${white} w-28`} value={s.kind} onChange={(e) => edit(list.map((x, j) => (j === i ? { ...x, kind: e.target.value as Stage["kind"] } : x)))}>
                 <option value="open">Open</option>
                 <option value="won">Won</option>
                 <option value="lost">Lost</option>

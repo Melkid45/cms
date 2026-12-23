@@ -61,7 +61,9 @@ export function mountAccountWidgets(
     const data = await res.json().catch(() => ({}));
     return { ...data, status: res.status };
   };
-  const statusName = (s: string) => L[`st-${s}`] || s;
+  // "ready" came later than the labels of the account block.
+  const READY: Record<string, string> = { lv: "Gatavs", ru: "Готов", en: "Ready", de: "Fertig" };
+  const statusName = (s: string) => L[`st-${s}`] || (s === "ready" && READY[document.documentElement.lang.slice(0, 2)]) || s;
 
   // ------------------------------------------------------------- header: initials + menu
   const headerLink = el.querySelector<HTMLAnchorElement>('[data-site-header] a[href="#account"]');
@@ -185,6 +187,7 @@ export function mountAccountWidgets(
   const steps = (o: Order) => {
     const order = ["new", "confirmed", "shipped", "done"];
     if (o.status === "cancelled") order.splice(1, 3, "cancelled");
+    else if (o.history.some((h) => h.status === "ready")) order.splice(2, 0, "ready");
     const at = (s: string) => o.history.find((h) => h.status === s)?.at;
     const reached = order.indexOf(o.status);
     return `<ol class="cab-steps">${order.map((s, i) => `<li class="cab-step${i <= reached ? " is-done" : ""}"><span class="cab-dot">${i <= reached ? ICON.check : ""}</span><div><b>${esc(statusName(s))}</b>${at(s) ? `<small>${esc(date(at(s)!))}</small>` : ""}</div></li>`).join("")}</ol>`;

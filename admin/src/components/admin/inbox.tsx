@@ -4,11 +4,11 @@ import { useEffect, useState } from "react";
 import { Mail, Check, RefreshCw, Trash2 } from "lucide-react";
 import Link from "next/link";
 import type { Submission } from "@/lib/builder/submissions";
-import { AdminPanel } from "@/components/admin/admin-panel";
+import { MessageTabs } from "./chat";
+import { AdminPanel, SearchField, Segmented } from "@/components/admin/admin-panel";
 import { Button } from "@/components/ui/button";
 import { useAccess } from "@/components/admin/access-context";
 import { useProject } from "@/lib/builder/client";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 export default function Submissions({
   overview = false,
@@ -132,43 +132,18 @@ export default function Submissions({
   return (
     <AdminPanel
       title={overview ? "Your enquiries" : "Inbox"}
-      toolbar={<div className="ml-auto flex flex-wrap items-center gap-2.5">{
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={load}>
-              <RefreshCw />
-              Refresh
-            </Button>
-            {isOwner && (
-              <Button
-                nativeButton={false}
-                render={<Link href="/dashboard/settings/forms" />}
-              >
-                Form settings
-              </Button>
-            )}
-          </div>
-        }</div>}
-    >
-      <div className="mb-5 flex gap-2">
-        <Input
-          aria-label="Search enquiries"
-          placeholder="Search names, messages or notes"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          className="max-w-sm"
+      toolbar={<>
+        <MessageTabs active="forms" />
+        <Segmented
+          className="max-sm:w-full"
+          active={unread ? "unread" : "all"}
+          onSelect={(id) => setUnread(id === "unread")}
+          items={[
+            ["all", <>All <span className="ml-1.5 font-normal text-neutral-500">{items.length}</span></>],
+            ["unread", <>Unread <span className="ml-1.5 font-normal text-neutral-500">{items.filter((i) => !i.read).length}</span></>],
+          ]}
         />
-        <Button
-          variant={unread ? "ghost" : "secondary"}
-          onClick={() => setUnread(false)}
-        >
-          All messages ({items.length})
-        </Button>
-        <Button
-          variant={unread ? "secondary" : "ghost"}
-          onClick={() => setUnread(true)}
-        >
-          Unread ({items.filter((i) => !i.read).length})
-        </Button>
+        <SearchField label="Search messages" placeholder="Name or text" value={query} onChange={setQuery} />
         <label className="flex items-center gap-2 px-2 text-sm">
           <input
             type="checkbox"
@@ -187,7 +162,23 @@ export default function Submissions({
             Delete selected ({selected.length})
           </Button>
         )}
-      </div>
+        <div className="ml-auto flex flex-wrap items-center gap-2.5">{
+          <div className="flex gap-2">
+            <Button variant="outline" size="icon" aria-label="Refresh" title="Refresh" onClick={load}>
+              <RefreshCw />
+            </Button>
+            {isOwner && (
+              <Button
+                nativeButton={false}
+                render={<Link href="/dashboard/settings/forms" />}
+              >
+                Form settings
+              </Button>
+            )}
+          </div>
+        }</div>
+      </>}
+    >
       {error && (
         <p role="alert" className="mb-4 text-red-600">
           {error}

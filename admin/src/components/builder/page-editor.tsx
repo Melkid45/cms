@@ -98,7 +98,8 @@ export function slugify(value: string) {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 }
-export function PageEditor({ slug }: { slug?: string }) {
+// Everyone edits an existing page in the simple view the client has; the team builds in /build.
+export function PageEditor({ slug, build }: { slug?: string; build?: boolean }) {
   const { project, error } = useProject();
   const { canDesign } = useAccess();
   if (!project) return <p role="status">{error || "Loading your project…"}</p>;
@@ -110,7 +111,7 @@ export function PageEditor({ slug }: { slug?: string }) {
         <Link href="/dashboard/pages">Back to pages</Link>
       </div>
     );
-  if (!canDesign)
+  if (!canDesign || (page?.sections.length && !build))
     return page ? (
       <ClientPageEditor key={page.id} initial={page} />
     ) : (
@@ -169,7 +170,7 @@ function Editor({ initial, project }: { initial?: CmsPage; project: Project }) {
     try {
       await draft.persist(status === "Published");
       if (page.slug !== initial?.slug)
-        router.replace(`/dashboard/pages/${page.slug}`);
+        router.replace(`/dashboard/pages/${page.slug}/build`);
     } catch (e) {
       setNotice(e instanceof Error ? e.message : "Could not save");
     }
@@ -195,12 +196,23 @@ function Editor({ initial, project }: { initial?: CmsPage; project: Project }) {
       <PageHeader
         title={initial ? `Edit ${initial.title}` : "Create a page"}
         action={
-          <PreviewDialog
-            project={project}
-            sections={page.sections}
-            locale={page.locale}
-            onSelectSection={selectFromPreview}
-          />
+          <div className="flex flex-wrap gap-2">
+            {initial && initial.sections.length > 0 && (
+              <Button
+                variant="outline"
+                nativeButton={false}
+                render={<Link href={`/dashboard/pages/${initial.slug}`} />}
+              >
+                Simple view
+              </Button>
+            )}
+            <PreviewDialog
+              project={project}
+              sections={page.sections}
+              locale={page.locale}
+              onSelectSection={selectFromPreview}
+            />
+          </div>
         }
       />
       <form

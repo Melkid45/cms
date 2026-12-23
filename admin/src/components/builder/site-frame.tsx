@@ -2,6 +2,7 @@
 import { useSiteKey } from "@/components/admin/site-context";
 import { useEffect, useRef } from "react";
 import type { Project, Section } from "@/lib/builder/types";
+import type { EditorHit } from "./client-block-editor";
 export function SiteFrame({
   project,
   sections,
@@ -10,6 +11,7 @@ export function SiteFrame({
   width = "100%",
   locale,
   onSelectSection,
+  reveal,
 }: {
   project: Project;
   sections: Section[];
@@ -17,7 +19,9 @@ export function SiteFrame({
   className?: string;
   width?: string;
   locale?: string;
-  onSelectSection?: (id: string) => void;
+  onSelectSection?: (id: string, hit?: EditorHit) => void;
+  // Scrolls the preview to a block; n grows with every request.
+  reveal?: { id: string; n: number } | null;
 }) {
   const ref = useRef<HTMLIFrameElement>(null);
   const editing = !!onSelectSection;
@@ -51,11 +55,15 @@ export function SiteFrame({
         )
       )
         return;
-      onSelectSection?.(event.data.id);
+      onSelectSection?.(event.data.id, event.data.hit);
     };
     window.addEventListener("message", select);
     return () => window.removeEventListener("message", select);
   }, [onSelectSection, sections]);
+  useEffect(() => {
+    if (reveal)
+      ref.current?.contentWindow?.postMessage({ type: "harbstone-reveal", id: reveal.id }, location.origin);
+  }, [reveal]);
   useEffect(() => {
     const ready = (e: MessageEvent) => {
       if (

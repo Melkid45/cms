@@ -17,6 +17,8 @@ import {
   Gauge,
   ImageIcon,
   Inbox,
+  Layers,
+  Wallet,
   LogOut,
   Megaphone,
   LayoutGrid,
@@ -28,8 +30,10 @@ import {
   Search,
   Settings,
   ShoppingCart,
+  Truck,
   Users,
   Wand2,
+  Sparkles,
 } from "lucide-react";
 import { BrandLogo } from "./brand-logo";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -48,6 +52,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { resetProject, useProject } from "@/lib/builder/client";
+import type { Project } from "@/lib/builder/types";
 import { confirmEditorLeave } from "@/components/builder/use-page-draft";
 import { AccessContext } from "./access-context";
 import {
@@ -61,6 +66,9 @@ import { useCrmBadge } from "./crm/use-crm-badge";
 import { setCurrentSite } from "@/lib/builder/site-client";
 import { sitePath } from "@/lib/builder/site-links";
 import { SiteContext, type Workspace } from "./site-context";
+import { euro } from "@/lib/builder/packs-shared";
+import { useWalletBalance } from "./wallet-balance";
+import { useAiPhotos } from "./catalog/ai-photos";
 import { SitePicker, exitClient, initialsOf } from "./site-switcher";
 
 type NavLink = {
@@ -79,6 +87,8 @@ type NavGroup = {
   scope: "studio" | "website";
   items: NavLink[];
 };
+// Generated photos; the link is shown only when the website is connected to the photo service.
+const PHOTOS = "/dashboard/photos";
 const everyone: Role[] = ["super-admin", "designer", "client"];
 const team: Role[] = ["super-admin", "designer"];
 const ownerOnly: Role[] = ["super-admin"];
@@ -195,13 +205,20 @@ const navGroups: NavGroup[] = [
         label: "Inbox",
         href: "/dashboard/submissions",
         icon: Inbox,
-        roles: ownerOnly,
+        roles: ["super-admin", "client"],
       },
       {
         // Orders from a shop website's checkout (not the Harbstone website orders).
         label: "Shop orders",
         href: "/dashboard/shop-orders",
         icon: ShoppingCart,
+        roles: ["super-admin", "client"],
+      },
+      {
+        // Delivery zones, prices and terms of a shop website (lib/builder/shop-delivery.ts).
+        label: "Delivery",
+        href: "/dashboard/shop-delivery",
+        icon: Truck,
         roles: ["super-admin", "client"],
       },
       {
@@ -239,9 +256,9 @@ const navGroups: NavGroup[] = [
         roles: team,
       },
       {
-        // Clients: the AI SEO assistant's approval queue (team reaches it from SEO).
-        label: "SEO assistant",
-        href: "/dashboard/seo/assistant",
+        // SEO Pro: search phrases to agree on; for clients the only SEO screen.
+        label: "SEO plan",
+        href: "/dashboard/seo/plan",
         icon: Search,
         roles: ["client"],
       },
@@ -250,6 +267,26 @@ const navGroups: NavGroup[] = [
         href: "/dashboard/analytics",
         icon: ChartLine,
         roles: everyone,
+      },
+      {
+        // Everything made with AI and paid for; only for websites connected to the photo service.
+        label: "AI content",
+        href: PHOTOS,
+        icon: Sparkles,
+        roles: ["super-admin", "client"],
+      },
+      {
+        label: "Wallet",
+        href: "/dashboard/wallet",
+        icon: Wallet,
+        roles: ["client"],
+      },
+      {
+        // Paid packages of the website, for its client.
+        label: "Plans",
+        href: "/dashboard/plans",
+        icon: Layers,
+        roles: ["client"],
       },
       {
         label: "Social posts",
@@ -267,6 +304,59 @@ const navGroups: NavGroup[] = [
     ],
   },
 ];
+// The client's menu (Vova, 2026-12-23): only what this website needs, under three headings.
+// One is open at a time: the one with the current page, or the one pressed last.
+// Items with a second screen: SEO (plan and texts), messages (forms and chat).
+const onScreen = (href: string, pathname: string) =>
+  (pathname.startsWith(href === "/dashboard/seo/plan" ? "/dashboard/seo" : href) && !(href === "/dashboard/settings" && pathname === "/dashboard/settings/crm")) ||
+  (href === "/dashboard/crm" && pathname === "/dashboard/settings/crm") ||
+  (href === "/dashboard/submissions" && pathname === "/dashboard/chat");
+const FOLDED = ["Main", "Promotion", "Settings"];
+const CLIENT_LABELS: Record<string, string> = {
+  "/dashboard/pages": "My website",
+  "/dashboard/submissions": "Messages",
+  "/dashboard/shop-orders": "Orders",
+  "/dashboard/crm": "Customers",
+  "/dashboard/seo/plan": "SEO",
+};
+function clientGroups(items: NavLink[], project: Project | null): NavGroup[] {
+  const live = project?.pages.filter((p) => !p.deletedAt).flatMap((p) => p.sections) || [];
+  const shop =
+    !!project &&
+    (project.store?.checkout === "popup" || live.some((s) => !s.hidden && s.variant === "pricing-v24"));
+  const booking = live.some((s) => !s.hidden && s.variant === "contact-v60");
+  const pick = (hrefs: string[]) =>
+    hrefs.flatMap((href) =>
+      items.filter((item) => item.href === href).map((item) => ({ ...item, label: CLIENT_LABELS[href] ?? item.label })),
+    );
+  return [
+    {
+      title: "Main",
+      scope: "website",
+      items: pick([
+        "/dashboard",
+        ...(shop ? ["/dashboard/shop-orders"] : []),
+        ...(booking ? ["/dashboard/bookings"] : []),
+        "/dashboard/submissions",
+        "/dashboard/crm",
+        ...(shop ? ["/dashboard/catalog"] : []),
+        "/dashboard/pages",
+      ]),
+    },
+    {
+      title: "Promotion",
+      scope: "website",
+      items: pick(["/dashboard/social", PHOTOS, "/dashboard/approvals", "/dashboard/seo/plan", "/dashboard/analytics"]),
+    },
+    {
+      title: "Settings",
+      scope: "website",
+      items: pick([...(shop ? ["/dashboard/shop-delivery"] : []), "/dashboard/settings"]),
+    },
+    // Shown as its own block under the menu (WalletCard).
+    { title: "Wallet", scope: "website", items: pick(["/dashboard/wallet", "/dashboard/plans"]) },
+  ];
+}
 // Page editor, layout editor and section library keep their panel separator lines.
 const editorRoute = (path: string) =>
   path.startsWith("/dashboard/pages/") ||
@@ -305,17 +395,27 @@ const pageNames: Record<string, string> = {
   "/dashboard/media": "Media library",
   "/dashboard/submissions": "Inbox",
   "/dashboard/shop-orders": "Shop orders",
+  "/dashboard/shop-delivery": "Delivery",
+  "/dashboard/chat": "Chat",
   "/dashboard/catalog": "Catalog",
   "/dashboard/catalog/new": "New product",
   "/dashboard/analytics": "Analytics",
   "/dashboard/social": "Social posts",
+  "/dashboard/social/auto": "Social posts",
   "/dashboard/approvals": "Approvals",
   "/dashboard/seo/assistant": "SEO assistant",
+  "/dashboard/seo/plan": "SEO",
+  "/dashboard/seo/texts": "SEO",
+  [PHOTOS]: "AI content",
+  "/dashboard/plans": "Plans",
+  "/dashboard/plans/autopost": "Autoposting",
+  "/dashboard/wallet": "Wallet",
   "/dashboard/bookings": "Bookings",
-  "/dashboard/crm": "Contacts",
+  "/dashboard/crm": "Customers",
   "/dashboard/crm/pipeline": "Deals",
   "/dashboard/crm/tasks": "Tasks",
   "/dashboard/settings/crm": "CRM settings",
+  "/dashboard/settings/shared": "On every page", // shared-blocks.tsx
   "/dashboard/settings/social": "Social accounts",
   "/dashboard/settings/forms": "Forms & hosting",
   "/dashboard/settings": "Settings",
@@ -341,7 +441,7 @@ function NavItem({
   const pathname = usePathname();
   const active = item.exact
     ? pathname === item.href
-    : pathname.startsWith(item.href);
+    : onScreen(item.href, pathname);
   const Icon = item.icon;
 
   return (
@@ -372,6 +472,31 @@ function NavItem({
         </span>
       )}
     </Link>
+  );
+}
+
+// What the wallet is for is said right on it: it pays for the packages, not for the website.
+function WalletCard({ balance, pathname }: { balance: number | null; pathname: string }) {
+  const link = (active: boolean) =>
+    cn("flex h-9 flex-1 items-center justify-center rounded-lg bg-white text-[13px] font-medium hover:bg-neutral-50", active && "shadow-[0_0_0_2px_#2f5bd3]");
+  return (
+    <section aria-label="Wallet" className="mx-3 mb-3 shrink-0 rounded-2xl bg-[#e8eefc] p-4">
+      <p className="flex items-center justify-between text-sm font-medium">
+        <span className="flex items-center gap-2">
+          <Wallet className="size-[18px]" strokeWidth={1.8} /> Wallet
+        </span>
+        <span className="text-lg font-semibold tabular-nums">{balance === null ? "" : euro(balance)}</span>
+      </p>
+      <p className="mt-1 text-xs leading-5 text-neutral-600">Pays for SEO Pro and Autoposting</p>
+      <div className="mt-3 flex gap-2">
+        <Link href="/dashboard/wallet" className={link(pathname === "/dashboard/wallet")}>
+          Add money
+        </Link>
+        <Link href="/dashboard/plans" className={link(pathname.startsWith("/dashboard/plans"))}>
+          Plans
+        </Link>
+      </div>
+    </section>
   );
 }
 
@@ -449,12 +574,23 @@ export function AdminShell({
           ? "Contact"
           : "Harbstone");
   const [showNotifications, setShowNotifications] = useState(false);
-  const collapsed = useSyncExternalStore(
+  const remembered = useSyncExternalStore(
     subscribeCollapsed,
     readCollapsed,
     () => false,
   );
-  const toggleCollapsed = () => writeCollapsed(!collapsed);
+  const isClient = identity.role === "client";
+  const balance = useWalletBalance(isClient);
+  const photos = useAiPhotos();
+  // The simple page editor starts with a narrow menu: the page itself needs the space.
+  const editing =
+    (isClient && pathname.startsWith("/dashboard/pages")) ||
+    (/^\/dashboard\/pages\/[^/]+$/.test(pathname) && pathname !== "/dashboard/pages/new");
+  const [wideInEditor, setWideInEditor] = useState(false);
+  const [openGroup, setOpenGroup] = useState({ path: "", title: "" });
+  const collapsed = editing ? !wideInEditor : remembered;
+  const toggleCollapsed = () =>
+    editing ? setWideInEditor(!wideInEditor) : writeCollapsed(!collapsed);
   const initials = identity.name
     .split(" ")
     .map((s) => s[0])
@@ -472,17 +608,26 @@ export function AdminShell({
   const isOwner = identity.role === "super-admin";
   // Owner without a selected website = studio mode: studio items only, no website card.
   const studio = isOwner && !site;
-  const groups = navGroups
+  const roleGroups = navGroups
     .filter(
       (group) =>
         !isOwner || group.scope === (studio ? "studio" : "website"),
     )
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => item.roles.includes(identity.role)),
+      items: group.items.filter((item) => item.roles.includes(identity.role) && (item.href !== PHOTOS || !!photos)),
     }))
     .filter((group) => group.items.length > 0);
+  const groups = isClient
+    ? clientGroups(roleGroups.flatMap((group) => group.items), project)
+    : roleGroups;
   const navigation = groups.flatMap((group) => group.items);
+  const folds = (group: NavGroup) => isClient && !!group.title && FOLDED.includes(group.title);
+  const pageGroup =
+    groups.find((group) => group.items.some((item) => item.href !== "/dashboard" && onScreen(item.href, pathname)))?.title;
+  const openTitle =
+    openGroup.path === pathname ? openGroup.title : pageGroup && FOLDED.includes(pageGroup) ? pageGroup : "Main";
+  const unfolded = (group: NavGroup) => collapsed || !folds(group) || openTitle === group.title;
   // Websites in the card's switcher: the open client's websites for the owner,
   // all own websites for clients and designers.
   const switchable = workspace.sites.filter(
@@ -572,7 +717,7 @@ export function AdminShell({
                     type="button"
                     disabled={switchable.length < 2}
                     onClick={() => {
-                      if (collapsed) writeCollapsed(false);
+                      if (collapsed) toggleCollapsed();
                       setShowSites(collapsed || !showSites);
                     }}
                     aria-expanded={switchable.length > 1 ? showSites : undefined}
@@ -626,21 +771,31 @@ export function AdminShell({
               </div>
             )}
 
-            <nav className="flex-1 overflow-y-auto px-3 pt-2 pb-4">
-              {groups.map((group, index) => (
+            <nav className={cn("flex-1 overflow-y-auto px-3 pt-2", isClient ? "pb-1" : "pb-4")}>
+              {groups.filter((group) => collapsed || group.title !== "Wallet").map((group, index) => (
                 <div
                   key={group.title ?? group.items[0].href}
                   className={cn(
                     "space-y-1",
-                    index > 0 && (collapsed ? "mt-3" : "mt-5"),
+                    index > 0 && (collapsed ? "mt-3" : isClient ? "mt-1" : "mt-5"),
                   )}
                 >
-                  {group.title && !collapsed && (
+                  {folds(group) && !collapsed ? (
+                    <button
+                      type="button"
+                      aria-expanded={unfolded(group)}
+                      onClick={() => setOpenGroup({ path: pathname, title: openTitle === group.title ? "Main" : group.title! })}
+                      className="flex h-9 w-full items-center justify-between rounded-lg px-3 text-sm font-medium text-neutral-500 hover:text-black"
+                    >
+                      {group.title}
+                      <ChevronDown className={cn("size-4 transition-transform", unfolded(group) && "rotate-180")} />
+                    </button>
+                  ) : group.title && !collapsed && (
                     <p className="px-3 pb-1 text-[13px] font-medium text-neutral-400">
                       {group.title}
                     </p>
                   )}
-                  {group.items.map((item) => (
+                  {(unfolded(group) ? group.items : []).map((item) => (
                     <NavItem
                       key={item.href}
                       item={item}
@@ -651,6 +806,7 @@ export function AdminShell({
                 </div>
               ))}
             </nav>
+            {isClient && !collapsed && <WalletCard balance={balance} pathname={pathname} />}
 
             <div
               className={cn(

@@ -189,7 +189,10 @@ for (const family of families) {
             : ["p", "blockquote"].includes(node.tagName)
               ? "textarea"
               : "text",
-          heading
+          // data-label="…" on the element names the field in the editor (e.g. a photo list).
+          attrs["data-label"]
+            ? attrs["data-label"]
+            : heading
             ? "Heading"
             : node.tagName === "a" || node.tagName === "button"
               ? "Button / link label"

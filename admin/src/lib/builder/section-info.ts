@@ -1,5 +1,7 @@
 import { definition } from "./catalog";
+import { collectionItems } from "./collections";
 import type {
+  CmsForm,
   Section,
   Field,
   Definition,
@@ -45,16 +47,29 @@ export function allowedCollectionIds(section: Section, entry: Definition) {
     []
   );
 }
-export function sectionInfo(section: Section) {
+export function sectionInfo(section: Section, forms?: CmsForm[]) {
   const entry = definition(section.variant);
   const title =
     entry?.fields.find((f) => f.role === "Main heading") ||
     entry?.fields.find((f) => f.type === "heading");
-  const image = entry?.fields.find((f) => f.type === "image");
+  // The website's own picture: of the block itself or of its first card (never the library sample).
+  const repeated = new Set(entry?.repeaters?.flatMap((g) => g.items.flatMap((i) => i.fields)));
+  const images = entry?.fields.filter((f) => f.type === "image") || [];
+  const own = images.find((f) => !repeated.has(f.key));
+  const photo =
+    section.form?.image ||
+    (own && (section.values[own.key] ?? own.value)) ||
+    entry?.repeaters
+      ?.flatMap((group) => collectionItems(section, entry, group))
+      .flatMap((item) => images.map((f) => item.values[f.key]))
+      .find(Boolean) ||
+    "";
   return {
+    photo,
     title:
       (
         section.form?.title ||
+        (section.formId && forms?.find((f) => f.id === section.formId)?.title) ||
         (title
           ? (section.values[title.key] ?? title.value)
           : entry?.title || "Section")
@@ -65,9 +80,7 @@ export function sectionInfo(section: Section) {
       entry?.title ||
       "Section",
     family: entry?.title || "Section",
-    image:
-      section.form?.image ||
-      (image ? (section.values[image.key] ?? image.value) : entry?.thumbnail),
+    image: photo || entry?.thumbnail,
     thumbnail: entry?.thumbnail,
   };
 }

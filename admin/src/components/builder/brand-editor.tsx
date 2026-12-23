@@ -118,6 +118,17 @@ function Editor({ project }: { project: Project }) {
               dark footer.
             </p>
           </div>
+          <div className="space-y-3">
+            <Label>Browser tab icon (optional)</Label>
+            <MediaPicker
+              value={brand.favicon || ""}
+              label="Choose tab icon"
+              onChange={(favicon) => setBrand({ ...brand, favicon })}
+            />
+            <p className="text-xs text-neutral-500">
+              Square image, at least 64 × 64 pixels.
+            </p>
+          </div>
         </CardContent>
       </Card>
       <Card>

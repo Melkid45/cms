@@ -2,6 +2,7 @@ import Link from "next/link";
 import {
   ArrowRight,
   CircleUserRound,
+  Copy,
   Globe,
   Globe2,
   KeyRound,
@@ -13,6 +14,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { AdminPanel } from "@/components/admin/admin-panel";
+import { ChangeRequests } from "@/components/admin/change-requests";
 import { Card, CardContent } from "@/components/ui/card";
 import { currentUser } from "@/lib/builder/current-user";
 
@@ -98,6 +100,12 @@ const domainSettings: SettingsItem = {
   icon: Globe2,
   href: "/dashboard/settings/domain",
 };
+const sharedSettings: SettingsItem = {
+  title: "On every page",
+  text: "Chat, sign-in, search: change once for the whole website",
+  icon: Copy,
+  href: "/dashboard/settings/shared",
+};
 const crmSettings: SettingsItem = {
   title: "CRM & Telegram",
   text: "Notifications to your Telegram, pipeline stages, deals from enquiries",
@@ -116,9 +124,9 @@ export default async function SettingsPage() {
   ];
   const visible =
     user.role === "super-admin"
-      ? [...settings, domainSettings, crmSettings]
+      ? [...settings, sharedSettings, domainSettings, crmSettings]
       : user.role === "designer"
-        ? [...settings.filter((item) => designer.includes(item.href)), domainSettings]
+        ? [...settings.filter((item) => designer.includes(item.href)), sharedSettings, domainSettings]
         : [
             {
               title: "Website settings",
@@ -126,6 +134,7 @@ export default async function SettingsPage() {
               icon: Globe,
               href: "/dashboard/settings/client",
             },
+            sharedSettings,
             domainSettings,
             crmSettings,
           ];
@@ -153,6 +162,11 @@ export default async function SettingsPage() {
           </Link>
         ))}
       </div>
+      {user.role === "client" && (
+        <div className="mt-8">
+          <ChangeRequests />
+        </div>
+      )}
     </AdminPanel>
   );
 }

@@ -187,6 +187,66 @@
   background-color: #fff;
   border-color: #e2e2e2;
 }
+/* One size of controls on every admin screen (Vova, 2026-12-23): buttons, fields and selects are
+   44 px high with 12 px corners; small buttons inside rows and cards 36 px. The page and layout
+   editors stay compact: they do not have .admin-soft-lines. */
+.admin-soft-lines [data-slot="button"]:is(.h-8, .h-9, .h-10, .h-11, .h-12) {
+  height: 44px;
+  padding-inline: 18px;
+  gap: 8px;
+  border-radius: 12px;
+}
+.admin-soft-lines [data-slot="button"]:is(.size-8, .size-9) {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+.admin-soft-lines [data-slot="button"]:is(.h-6, .h-7) {
+  height: 36px;
+  padding-inline: 14px;
+  font-size: 14px;
+  border-radius: 10px;
+}
+.admin-soft-lines [data-slot="button"]:is(.size-6, .size-7) {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+}
+.admin-soft-lines :is(select, input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="hidden"])) {
+  min-height: 44px;
+  border-radius: 12px;
+  font-size: 16px;
+}
+.admin-soft-lines input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="hidden"]):not(.pl-10, .pl-9, .pl-11) {
+  padding-inline: 14px;
+}
+/* A field without a border: grey on white, white on a grey sub-panel. */
+.admin-surface .grey-field.grey-field {
+  background-color: #f5f5f5;
+}
+.admin-panel :is([data-slot="card"], .rounded-xl.bg-white, .rounded-2xl.bg-white, .rounded-\[20px\].bg-white, .bg-\[\#f5f5f5\]) .grey-field.grey-field,
+.admin-surface .grey-field.grey-field:focus {
+  background-color: #fff;
+}
+/* The browser's own select and the menu of ui/select.tsx look the same. */
+.admin-soft-lines [data-slot="select-trigger"] {
+  height: 44px;
+  padding-inline: 14px;
+  border-radius: 12px;
+  font-size: 16px;
+}
+.admin-soft-lines select {
+  appearance: none;
+  padding-inline: 14px 36px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23737373' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+}
+.admin-soft-lines textarea {
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 16px;
+}
 .design-color-picker::-webkit-color-swatch-wrapper { padding: 0; }
 .design-color-picker::-webkit-color-swatch { border: 0; border-radius: 999px; }
 .design-color-picker::-moz-color-swatch { border: 0; border-radius: 999px; }

@@ -35,7 +35,7 @@ export function canAccessSite(
 // Screens a designer may open in addition to the client ones.
 export function designerRoute(path: string) {
   return (
-    (clientRoute(path) && !crmRoute(path)) ||
+    (clientRoute(path) && !crmRoute(path) && path !== "/dashboard/chat") ||
     path.startsWith("/dashboard/pages") ||
     path === "/dashboard/layout" ||
     path === "/dashboard/content" ||
@@ -44,6 +44,7 @@ export function designerRoute(path: string) {
     path === "/dashboard/settings/project" ||
     path === "/dashboard/settings/setup" ||
     path === "/dashboard/settings/style" ||
+    path === "/dashboard/settings/shared" ||
     path === "/dashboard/settings/cart" ||
     path === "/dashboard/seo"
   );
@@ -64,17 +65,27 @@ export function clientRoute(path: string) {
     path === "/dashboard/pages" ||
     (path.startsWith("/dashboard/pages/") && path !== "/dashboard/pages/new") ||
     path === "/dashboard/submissions" ||
+    path === "/dashboard/chat" ||
     path === "/dashboard/shop-orders" ||
+    path === "/dashboard/shop-delivery" ||
     // Product catalogue of the website (no customer data: designers too).
     path === "/dashboard/catalog" ||
+    path === "/dashboard/photos" ||
     path.startsWith("/dashboard/catalog/") ||
     path === "/dashboard/analytics" ||
     path === "/dashboard/social" ||
+    path === "/dashboard/social/auto" ||
     path === "/dashboard/seo/assistant" ||
+    path === "/dashboard/seo/plan" ||
+    path === "/dashboard/seo/texts" ||
+    path === "/dashboard/plans" ||
+    path === "/dashboard/plans/autopost" ||
+    path === "/dashboard/wallet" ||
     // Onboarding autopilot: the client follows their own website's consultation/review.
     path === "/dashboard/onboarding" ||
     path.startsWith("/dashboard/onboarding/") ||
     path === "/dashboard/settings" ||
+    path === "/dashboard/settings/shared" ||
     path === "/dashboard/settings/client"
   );
 }

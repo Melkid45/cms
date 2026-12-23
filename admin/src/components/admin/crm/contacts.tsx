@@ -1,9 +1,10 @@
 "use client";
-import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
-import { Download, Merge, Plus, Search, Trash2, Upload } from "lucide-react";
+import { ChevronDown, Download, ListChecks, Merge, MoreHorizontal, Plus, SlidersHorizontal, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { AdminPanel } from "@/components/admin/admin-panel";
+import { AdminPanel, iconButton, rowLine, SearchField, subPanel } from "@/components/admin/admin-panel";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
 import { withSite } from "@/lib/builder/site-client";
 import { useWorkspace } from "@/components/admin/site-context";
 import {
@@ -15,7 +16,8 @@ import {
   overdue,
   type ContactRow,
 } from "@/lib/builder/crm/shared";
-import { CrmTabs, Dialog, ErrorLine, StatusPill, Tag, card, field } from "./crm-ui";
+import { ContactBody } from "./contact-card";
+import { CrmTabs, Dialog, ErrorLine, StatusPill, field } from "./crm-ui";
 import { ContactForm } from "./contact-form";
 import { formatDate, useCrm } from "./use-crm";
 
@@ -88,6 +90,9 @@ export function Contacts() {
   const [source, setSource] = useState("");
   const [orders, setOrders] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
+  const [selecting, setSelecting] = useState(false);
+  const [filtering, setFiltering] = useState(false);
+  const [open, setOpen] = useState("");
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState<Record<string, string>[] | null>(null);
   const [importResult, setImportResult] = useState("");
@@ -119,25 +124,42 @@ export function Contacts() {
     if (await act({ action: "contact.merge", id: target.id, revision: target.revision, sourceIds: rest.map((c) => c.id) })) setSelected([]);
   }
   async function remove() {
-    if (!confirm(`Delete ${selected.length} contact(s) with their deals? Enquiries and orders stay in Inbox and Shop orders.`)) return;
+    if (!confirm(`Delete ${selected.length} customer(s) with their deals? Messages and orders stay.`)) return;
     if (await act({ action: "contact.delete", ids: selected })) setSelected([]);
   }
   return (
     <AdminPanel
       title="Contacts"
-      toolbar={<div className="ml-auto flex flex-wrap items-center gap-2.5">{
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => file.current?.click()}>
-              <Upload /> Import CSV
-            </Button>
-            <Button variant="outline" nativeButton={false} render={<a href={withSite("/api/builder/crm/export", workspace?.site?.id)} />}>
-              <Download /> Export CSV
-            </Button>
-            <Button onClick={() => setAdding(true)}>
-              <Plus /> Add contact
-            </Button>
-          </div>
-        }</div>}
+      toolbar={
+        <>
+          <CrmTabs overdue={late} />
+          <SearchField label="Find a customer" placeholder="Name, phone or email" value={query} onChange={setQuery} />
+          <button type="button" aria-label="Filters" title="Filters" aria-expanded={filtering} onClick={() => { if (filtering) { setStatus(""); setTag(""); setSource(""); setOrders(""); } setFiltering(!filtering); }} className={cn(iconButton, filtering && "bg-black text-white hover:bg-black hover:text-white")}>
+            <SlidersHorizontal className="size-4" />
+          </button>
+          <DropdownMenu>
+            <DropdownMenuTrigger aria-label="More actions" className={iconButton}>
+              <MoreHorizontal className="size-5" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuItem onClick={() => file.current?.click()}>
+                <Upload /> Import from a file
+              </DropdownMenuItem>
+              <DropdownMenuItem render={<a href={withSite("/api/builder/crm/export", workspace?.site?.id)} />}>
+                <Download /> Export to a file
+              </DropdownMenuItem>
+              {contacts.length > 1 && (
+                <DropdownMenuItem onClick={() => setSelecting(true)}>
+                  <ListChecks /> Select several
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Button className="h-11 px-5" onClick={() => setAdding(true)}>
+            <Plus /> Add
+          </Button>
+        </>
+      }
     >
       <input
         ref={file}
@@ -153,14 +175,9 @@ export function Contacts() {
           setImporting(csvToRows(await f.text()).slice(0, 2000));
         }}
       />
-      <CrmTabs overdue={late} />
       <ErrorLine error={error} />
-      <div className={`${card} mb-4 grid gap-2 p-3 sm:grid-cols-2 lg:grid-cols-[1fr_repeat(4,160px)]`}>
-        <label className="relative">
-          <span className="sr-only">Search contacts</span>
-          <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-neutral-400" />
-          <input className={`${field} pl-9`} placeholder="Search name, e-mail, phone, company, tag" value={query} onChange={(e) => setQuery(e.target.value)} />
-        </label>
+      {filtering && (
+      <div className="mb-4 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         <select aria-label="Status" className={field} value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">Any status</option>
           {CONTACT_STATUSES.map((s) => (
@@ -191,46 +208,43 @@ export function Contacts() {
           <option value="no">No orders</option>
         </select>
       </div>
-      {selected.length > 0 && (
-        <div className={`${card} mb-4 flex flex-wrap items-center gap-2 px-4 py-2.5 text-sm`}>
-          <span className="flex-1">{selected.length} selected</span>
-          <Button size="sm" variant="outline" disabled={busy || selected.length < 2} onClick={() => void merge()}>
-            <Merge /> Merge duplicates
+      )}
+      {selecting && (
+        <div className={cn(subPanel, "mb-4 flex flex-wrap items-center gap-2 px-5 py-3 text-base")}>
+          <span className="flex-1">{selected.length ? `${selected.length} selected` : "Tick the customers"}</span>
+          <Button variant="outline" className="h-10 bg-[#fff]" disabled={busy || selected.length < 2} onClick={() => void merge()}>
+            <Merge /> Merge into one
           </Button>
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => void remove()}>
+          <Button variant="outline" className="h-10 bg-[#fff]" disabled={busy || !selected.length} onClick={() => void remove()}>
             <Trash2 /> Delete
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => setSelected([])}>
-            Clear
+          <Button variant="ghost" className="h-10" onClick={() => { setSelected([]); setSelecting(false); }}>
+            Done
           </Button>
         </div>
       )}
       {!data && !error && <p className="text-sm text-neutral-500">Loading contacts…</p>}
       {data && (
-        <div className={`${card} overflow-hidden`}>
-          <div className="hidden grid-cols-[32px_minmax(0,1.6fr)_minmax(0,1.4fr)_110px_minmax(0,1fr)_120px_110px] gap-3 bg-neutral-50 px-4 py-2.5 text-xs text-neutral-500 lg:grid">
-            <span />
-            <span>Name</span>
-            <span>Contacts</span>
-            <span>Status</span>
-            <span>Source</span>
-            <span className="text-right">Orders</span>
-            <span className="text-right">Last activity</span>
-          </div>
-          {shown.map((c) => (
-            <Row key={c.id} contact={c} checked={selected.includes(c.id)} onToggle={() => toggle(c.id)} timeZone={data.timeZone} />
-          ))}
+        <>
+          <ul>
+            {shown.map((c) => (
+              <Row
+                key={c.id}
+                contact={c}
+                timeZone={data.timeZone}
+                open={open === c.id}
+                onOpen={() => setOpen(open === c.id ? "" : c.id)}
+                checked={selecting ? selected.includes(c.id) : undefined}
+                onToggle={() => toggle(c.id)}
+              />
+            ))}
+          </ul>
           {!shown.length && (
-            <p className="p-10 text-center text-sm text-neutral-500">
-              {contacts.length ? "No contacts match these filters." : "Contacts appear here with the first enquiry or order. You can also add or import them."}
+            <p className="py-16 text-center text-base text-neutral-500">
+              {contacts.length ? "Nobody matches." : "Customers appear here with the first message or order. You can also add or import them."}
             </p>
           )}
-        </div>
-      )}
-      {data && (
-        <p className="mt-3 text-xs text-neutral-400">
-          {shown.length} of {contacts.length} contacts
-        </p>
+        </>
       )}
       {adding && (
         <ContactForm
@@ -281,46 +295,49 @@ export function Contacts() {
   );
 }
 
-function Row({ contact: c, checked, onToggle, timeZone }: { contact: ContactRow; checked: boolean; onToggle: () => void; timeZone: string }) {
+function Row({ contact: c, open, onOpen, checked, onToggle, timeZone }: { contact: ContactRow; open: boolean; onOpen: () => void; checked?: boolean; onToggle: () => void; timeZone: string }) {
+  const name = c.name || c.email || c.phone || "No name";
+  const initials = name.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("");
   return (
-    <div className="grid grid-cols-[32px_minmax(0,1fr)] items-start gap-x-3 gap-y-1 px-4 py-3 transition-colors hover:bg-neutral-50 lg:grid-cols-[32px_minmax(0,1.6fr)_minmax(0,1.4fr)_110px_minmax(0,1fr)_120px_110px] lg:items-center [&+&]:shadow-[0_-1px_0_rgb(0_0_0/0.04)]">
-      <input type="checkbox" aria-label={`Select ${c.name || c.email}`} checked={checked} onChange={onToggle} className="mt-1 size-4 accent-black lg:mt-0" />
-      <div className="min-w-0">
-        <Link href={`/dashboard/crm/${c.id}`} className="block truncate text-sm font-medium hover:underline">
-          {c.name || c.email || c.phone || "No name"}
-          {c.test && <span className="ml-2 text-[11px] font-normal text-amber-700">TEST</span>}
-        </Link>
-        <span className="block truncate text-xs text-neutral-500">
-          {c.company}
-          {c.company && c.tags.length > 0 && " · "}
-          {c.tags.slice(0, 3).map((t) => (
-            <span key={t} className="mr-1">
-              <Tag>{t}</Tag>
+    <li className={rowLine}>
+      <div className="flex items-center gap-3">
+        {checked !== undefined && <input type="checkbox" aria-label={`Select ${name}`} checked={checked} onChange={onToggle} className="size-5 shrink-0 accent-black" />}
+        <button type="button" aria-expanded={open} onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-4 py-4 text-left">
+          <span aria-hidden="true" className="grid size-14 shrink-0 place-items-center rounded-2xl bg-[#f5f5f5] text-base font-semibold text-neutral-600 sm:size-16">
+            {initials}
+          </span>
+          <span className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-6">
+            <span className="block min-w-0 flex-1">
+              <span className="block truncate text-base font-semibold">
+                {name}
+                {c.test && <span className="ml-2 text-xs font-normal text-amber-700">TEST</span>}
+              </span>
+              <span className="mt-0.5 flex flex-wrap gap-x-3 text-sm text-neutral-500">
+                {[c.company, c.phone, c.name && c.email].filter(Boolean).map((x) => (
+                  <span key={x} className="max-w-full truncate">
+                    {x}
+                  </span>
+                ))}
+              </span>
             </span>
-          ))}
-        </span>
+            <span className="mt-1 block sm:mt-0 sm:w-36 sm:text-right">
+              {c.orders > 0 && <span className="block text-base font-semibold sm:text-lg">{money(c.revenue, c.currency)}</span>}
+              <span className="block text-sm text-neutral-500">
+                {c.orders > 0 ? `${c.orders} order${c.orders > 1 ? "s" : ""}` : c.enquiries ? `${c.enquiries} message${c.enquiries > 1 ? "s" : ""}` : formatDate(c.lastActivity, timeZone)}
+              </span>
+            </span>
+            <span className="mt-1.5 block sm:mt-0 sm:w-24 sm:text-right">
+              <StatusPill status={c.status} />
+            </span>
+          </span>
+          <ChevronDown className={cn("size-5 shrink-0 text-neutral-500 transition-transform", open && "rotate-180")} />
+        </button>
       </div>
-      <div className="col-start-2 min-w-0 text-xs text-neutral-600 lg:col-start-auto">
-        {c.email && <span className="block truncate">{c.email}</span>}
-        {c.phone && <span className="block truncate">{c.phone}</span>}
-      </div>
-      <div className="col-start-2 lg:col-start-auto">
-        <StatusPill status={c.status} />
-      </div>
-      <div className="col-start-2 min-w-0 truncate text-xs text-neutral-500 lg:col-start-auto">
-        {SOURCE_LABELS[c.source.kind]}
-        {c.source.page && <span className="block truncate text-neutral-400">{c.source.page}</span>}
-      </div>
-      <div className="col-start-2 text-xs lg:col-start-auto lg:text-right">
-        {c.orders > 0 ? (
-          <>
-            {c.orders} · {money(c.revenue, c.currency)}
-          </>
-        ) : (
-          <span className="text-neutral-400">{c.enquiries ? `${c.enquiries} enquir${c.enquiries > 1 ? "ies" : "y"}` : "—"}</span>
-        )}
-      </div>
-      <div className="col-start-2 text-xs text-neutral-500 lg:col-start-auto lg:text-right">{formatDate(c.lastActivity, timeZone)}</div>
-    </div>
+      {open && (
+        <div className="pb-5">
+          <ContactBody id={c.id} />
+        </div>
+      )}
+    </li>
   );
 }

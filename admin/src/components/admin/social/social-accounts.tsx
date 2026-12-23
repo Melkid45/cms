@@ -8,8 +8,10 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { api, card } from "../orders/shared";
+import { Connections } from "./connections";
 
 interface Overview {
+  zernio: boolean;
   meta: {
     configured: boolean;
     connectedAt?: string;
@@ -65,7 +67,21 @@ export function SocialAccounts() {
           {error || notice}
         </p>
       )}
-      {data && (
+      {data?.zernio && (
+        <section className={cn(card, "max-w-3xl p-5 sm:p-6")}>
+          <Connections from="settings" connections={data.statuses} onChange={(statuses) => setData({ ...data, statuses })} />
+          <div className="mt-4 flex flex-wrap gap-2">
+            {data.statuses
+              .filter((s) => s.connected)
+              .map((s) => (
+                <Button key={s.network} variant="outline" onClick={() => change({ method: "DELETE" }, `/api/builder/social/accounts?network=${s.network}`)}>
+                  Disconnect {NETWORK_NAMES[s.network]}
+                </Button>
+              ))}
+          </div>
+        </section>
+      )}
+      {data && !data.zernio && (
         <div className="grid max-w-3xl gap-5">
           <section className={cn(card, "p-5 sm:p-6")}>
             <h2 className="text-base font-semibold">Facebook and Instagram</h2>

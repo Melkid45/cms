@@ -146,6 +146,37 @@ export async function detectChats(siteId: string, token?: string) {
   }
   return [...chats].map(([id, title]) => ({ id, title }));
 }
+// Website chat (lib/builder/chat.ts): a message whose Telegram id is kept, so a reply to it can be
+// matched to the conversation. null = no bot connected or Telegram refused.
+export async function sendChatTelegram(siteId: string, text: string): Promise<number | null> {
+  const saved = await savedToken(siteId);
+  if (!saved?.chatId) return null;
+  try {
+    const sent = (await call(saved.token, "sendMessage", { chat_id: saved.chatId, text: text.slice(0, 4000), disable_web_page_preview: true })) as { message_id: number };
+    return sent.message_id;
+  } catch (error) {
+    await store(siteId, (d) => {
+      d.lastError = error instanceof StoreError ? error.message : "Telegram error.";
+    }).catch(() => {});
+    return null;
+  }
+}
+// New text messages of the connected chat only; anyone else who finds the bot is ignored.
+export async function pullTelegram(siteId: string, offset: number) {
+  const saved = await savedToken(siteId);
+  if (!saved?.chatId) return null;
+  const updates = (await call(saved.token, "getUpdates", { offset, limit: 50, timeout: 0 })) as {
+    update_id: number;
+    message?: { text?: string; chat: { id: number }; from?: { is_bot?: boolean }; reply_to_message?: { message_id: number } };
+  }[];
+  if (!updates.length) return null;
+  return {
+    next: updates[updates.length - 1].update_id + 1,
+    messages: updates.flatMap(({ message: m }) =>
+      m?.text && !m.from?.is_bot && String(m.chat.id) === saved.chatId ? [{ text: m.text, replyTo: m.reply_to_message?.message_id }] : [],
+    ),
+  };
+}
 export async function sendTelegram(
   siteId: string,
   event: TelegramEvent | "test",

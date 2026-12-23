@@ -1,5 +1,6 @@
 import type { Project, Section } from "./types";
 import { definition } from "./catalog";
+import { mediaRoute } from "./responsive-image";
 import { collectionItems } from "./collections";
 import { fieldEditable, collectionEditable } from "./section-info";
 
@@ -126,6 +127,17 @@ function allowedSection(next: Section, old: Section) {
     next.tone !== old.tone
   )
     return false;
+  // Albums (values.album): photos already there or uploaded to the media library.
+  const albumAllowed = (a: string, b: string) => {
+    const before = new Set(b.split(/\s+/));
+    return (
+      old.clientAccess?.images !== false &&
+      a
+        .split(/\s+/)
+        .filter(Boolean)
+        .every((url) => before.has(url) || !!mediaRoute(url.split("#")[0]))
+    );
+  };
   const entry = definition(old.variant);
   const valid = new Set(
     entry?.fields.filter((f) => fieldEditable(old, f)).map((f) => f.key),
@@ -136,7 +148,10 @@ function allowedSection(next: Section, old: Section) {
     keys = valid,
   ) =>
     [...new Set([...Object.keys(a), ...Object.keys(b)])].every(
-      (key) => a[key] === b[key] || keys.has(key),
+      (key) =>
+        a[key] === b[key] ||
+        keys.has(key) ||
+        (key === "album" && albumAllowed(a.album || "", b.album || "")),
     );
   if (!valuesAllowed(next.values, old.values)) return false;
   if (

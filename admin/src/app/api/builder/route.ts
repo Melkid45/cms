@@ -7,7 +7,7 @@ import {
 import { authorizeSite } from "@/lib/builder/sites";
 import { after } from "next/server";
 import { afterPublish } from "@/lib/builder/seo/publish";
-import { adminBase, approvalsAfterPublish } from "@/lib/builder/approvals/hooks";
+import { approvalsAfterPublish } from "@/lib/builder/approvals/hooks";
 export const runtime = "nodejs";
 export async function GET(request: Request) {
   try {
@@ -26,10 +26,7 @@ export async function PUT(request: Request) {
     // SEO after publishing: pre-render the share image, ping IndexNow (lib/builder/seo/publish.ts).
     if (publishId) after(() => afterPublish(site.id, publishId));
     // Approvals: a draft social post for new product/work cards (lib/builder/approvals).
-    if (publishId) {
-      const base = adminBase(request);
-      after(() => approvalsAfterPublish(site.id, site.key, publishId, base));
-    }
+    if (publishId) after(() => approvalsAfterPublish(site.id, site.key, publishId));
     return Response.json(
       await writeProject(
         await readJson(request, 16 * 1024 * 1024),

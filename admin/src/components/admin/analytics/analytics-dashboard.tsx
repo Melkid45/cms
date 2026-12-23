@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { RefreshCw, RotateCcw } from "lucide-react";
-import { AdminPanel } from "@/components/admin/admin-panel";
+import { AdminPanel, Segmented } from "@/components/admin/admin-panel";
 import { useAccess } from "../access-context";
 import { useWorkspace } from "../site-context";
 import { switchSite } from "../site-switcher";
@@ -182,26 +182,15 @@ export function AnalyticsDashboard() {
                 ))}
               </Select>
             )}
-            <div className="flex shrink-0 rounded-lg bg-white p-0.5 shadow-[0_1px_2px_rgb(0_0_0/0.06)]" role="group" aria-label="Period">
-              {periods.map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={days === value}
-                  onClick={() => {
-                    setLoading(true);
-                    setDays(value);
-                  }}
-                  className={cn(
-                    "h-8 shrink-0 rounded-md px-3 text-sm whitespace-nowrap text-neutral-500 transition-colors hover:text-black",
-                    days === value && "bg-neutral-900 text-white hover:text-white",
-                  )}
-                >
-                  {value} days
-                </button>
-              ))}
-            </div>
-            <Button variant="outline" size="icon" aria-label="Refresh" onClick={reload} className="size-9 bg-white">
+            <Segmented
+              active={String(days)}
+              onSelect={(id) => {
+                setLoading(true);
+                setDays(Number(id) as typeof days);
+              }}
+              items={periods.map((value) => [String(value), `${value} days`])}
+            />
+            <Button variant="outline" size="icon" aria-label="Refresh" onClick={reload} className="size-9">
               <RefreshCw className={cn(loading && "animate-spin")} />
             </Button>
           </div>
@@ -240,25 +229,9 @@ export function AnalyticsDashboard() {
                   {shortDate(report.from)} – {shortDate(report.to)} · time zone {report.timeZone}
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-1">
+              <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
               <ExportButton label="CSV" onClick={() => exportSeries(report, workspace?.site?.key || "site")} />
-              <div className="flex flex-wrap gap-1" role="tablist" aria-label="Chart metric">
-                {chartMetrics.map((m) => (
-                  <button
-                    key={m.key}
-                    type="button"
-                    role="tab"
-                    aria-selected={metric === m.key}
-                    onClick={() => setMetric(m.key)}
-                    className={cn(
-                      "h-8 rounded-md px-2.5 text-xs whitespace-nowrap text-neutral-500 hover:bg-neutral-100 hover:text-black",
-                      metric === m.key && "bg-neutral-100 font-medium text-black",
-                    )}
-                  >
-                    {m.label}
-                  </button>
-                ))}
-              </div>
+              <Segmented onGrey className="max-w-full overflow-x-auto" active={metric} onSelect={(id) => setMetric(id as typeof metric)} items={chartMetrics.map((m) => [m.key, m.label])} />
               </div>
             </div>
             <DayChart series={report.series} metric={shop || metric !== "orders" ? metric : "visitors"} metrics={chartMetrics} />
@@ -441,14 +414,16 @@ function Breakdown({
 }
 
 // Single-series area chart in plain SVG, sized to its container; hover shows the day's numbers.
-function DayChart({
+export function DayChart({
   series,
   metric,
   metrics,
+  height = 220,
 }: {
   series: AnalyticsReport["series"];
   metric: Metric;
   metrics: { key: Metric; label: string }[];
+  height?: number;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -461,7 +436,6 @@ function DayChart({
     setWidth(element.clientWidth);
     return () => observer.disconnect();
   }, []);
-  const height = 220;
   const pad = { top: 12, right: 8, bottom: 26, left: 36 };
   const values = series.map((d) => d[metric]);
   const rawMax = Math.max(...values, 0);

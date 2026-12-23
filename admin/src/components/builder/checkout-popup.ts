@@ -9,7 +9,9 @@
 // the Latvian register of enterprises via /api/shop/lv), name, phone, e-mail, pickup/delivery
 // (pickup point of the delivery block; address with register suggestions, towns of the delivery
 // block and geolocation; zone price), customer account, status messages, newsletter, submit.
+import { addWorkingDays } from "@/lib/builder/lv-holidays";
 import type { CartLine } from "./cart-widgets";
+import { mountDeliveryPicker, type DeliveryPicker } from "./delivery-picker";
 import { foldText, zoneForAddress, type Place, type Point } from "@/lib/builder/shop-zones";
 
 type Lang = "lv" | "ru" | "en";
@@ -308,14 +310,9 @@ export function openCheckoutPopup(item: PopupItem, ctx: PopupContext) {
   const t: Text = T[lang];
   const intl = ({ lv: "lv-LV", ru: "ru-RU", en: "en-GB" } as const)[lang];
   const eur = (n: number) => `${Math.round(n).toLocaleString(intl).replace(/[\s  ]/g, " ")} €`;
-  const workdays = (n: number) => {
-    const d = new Date();
-    for (let left = n; left > 0; ) {
-      d.setDate(d.getDate() + 1);
-      if (d.getDay() !== 0 && d.getDay() !== 6) left--;
-    }
-    return d.toLocaleDateString(intl, { day: "numeric", month: "short" });
-  };
+  // Parcel lockers cost 3,50: whole euros stay without cents.
+  const cents = (n: number) => (n % 1 ? `${n.toLocaleString(intl, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €` : eur(n));
+  const workdays = (n: number) => addWorkingDays(new Date(), n).toLocaleDateString(intl, { day: "numeric", month: "short" });
   const ready = `${workdays(2)} – ${workdays(4)}`;
   const price = Number.isNaN(item.line.price) ? 0 : item.line.price;
   const draftKey = `hco:${ctx.siteId}`;
@@ -445,20 +442,23 @@ export function openCheckoutPopup(item: PopupItem, ctx: PopupContext) {
 
   let data: SiteData = { zones: [], places: [], pickup: null, shop: "" };
   const zoneName = (z: number) => data.zones[z]?.name || "";
-  const dCost = () => (st.how !== "delivery" || st.zone < 0 ? null : zoneCost(data.zones[st.zone], price));
+  // Websites with delivery ways: country, ways and lockers instead of the pickup/delivery tabs.
+  let picker: DeliveryPicker | null = null;
+  const dCost = () => (picker ? (picker.chosen()?.price ?? null) : st.how !== "delivery" || st.zone < 0 ? null : zoneCost(data.zones[st.zone], price));
   function render() {
     f.querySelectorAll<HTMLElement>(".hco-tabs").forEach((tb) =>
       tb.querySelectorAll<HTMLElement>("button").forEach((b) => b.classList.toggle("is-on", st[tb.dataset.k as "who" | "how"] === b.dataset.v)),
     );
     q("[data-company]").hidden = st.who !== "company";
     field("name").placeholder = st.who === "company" ? t.contact : t.name;
-    q("[data-pickup]").hidden = st.how !== "pickup" || !data.pickup;
-    q("[data-delivery]").hidden = st.how !== "delivery";
+    q("[data-pickup]").hidden = !!picker || st.how !== "pickup" || !data.pickup;
+    q("[data-delivery]").hidden = !!picker || st.how !== "delivery";
+    q('[data-k="how"]').hidden = !!picker;
     const dc = dCost();
-    const dTxt = st.how === "pickup" ? t.free : dc === null ? t.byAddr : dc ? eur(dc) : t.free;
+    const dTxt = picker ? (dc === null ? "" : dc ? cents(dc) : t.free) : st.how === "pickup" ? t.free : dc === null ? t.byAddr : dc ? eur(dc) : t.free;
     const conv = ctx.fx(price + (dc || 0));
-    q("[data-lines]").innerHTML = `<div><span>${esc(t.pc)}</span><span>${eur(price)}</span></div><div><span>${esc(st.how === "pickup" ? t.pkH : t.dlH)}${st.zone >= 0 && st.how === "delivery" ? ` · ${esc(zoneName(st.zone))}` : ""}</span><span>${esc(dTxt)}</span></div>
-      <div><span>${esc(t.readyAt)}</span><span>${esc(ready)}</span></div><div class="is-tot"><span>${esc(t.total)}</span><span>${eur(price + (dc || 0))}${conv ? ` <span class="hco-conv">${esc(conv)}</span>` : ""}</span></div>`;
+    q("[data-lines]").innerHTML = `<div><span>${esc(t.pc)}</span><span>${eur(price)}</span></div><div><span>${picker ? esc(picker.chosen()?.name || t.dlH) : `${esc(st.how === "pickup" ? t.pkH : t.dlH)}${st.zone >= 0 && st.how === "delivery" ? ` · ${esc(zoneName(st.zone))}` : ""}`}</span><span>${esc(dTxt)}</span></div>
+      <div><span>${esc(t.readyAt)}</span><span>${esc(ready)}</span></div><div class="is-tot"><span>${esc(t.total)}</span><span>${cents(price + (dc || 0))}${conv ? ` <span class="hco-conv">${esc(conv)}</span>` : ""}</span></div>`;
   }
   f.querySelectorAll<HTMLElement>(".hco-tabs").forEach((tb) =>
     on(tb, "click", (e) => {
@@ -471,6 +471,10 @@ export function openCheckoutPopup(item: PopupItem, ctx: PopupContext) {
     }),
   );
   render();
+  mountDeliveryPicker((node) => q("[data-acc-box]").before(node), { siteId: ctx.siteId, locale: ctx.locale || lang, signal, subtotal: () => price, money: cents, onChange: () => picker && render() }).then((found) => {
+    picker = found;
+    if (found) render();
+  });
   loadSite(ctx.siteId, ctx.locale || "").then((d) => {
     if (closed) return;
     data = d;
@@ -643,13 +647,16 @@ export function openCheckoutPopup(item: PopupItem, ctx: PopupContext) {
     if (field("phone").value.replace(/\D/g, "").length < 8) bad.push(field("phone"));
     if (!/^\S+@\S+\.\S+$/.test(field("email").value.trim())) bad.push(field("email"));
     if (st.who === "company" && !st.company) bad.push(reg);
-    if (st.how === "delivery" && (data.zones.length ? st.zone < 0 : !addr.value.trim())) bad.push(addr);
+    if (!picker && st.how === "delivery" && (data.zones.length ? st.zone < 0 : !addr.value.trim())) bad.push(addr);
     f.querySelectorAll("input").forEach((i) => i.classList.remove("is-bad"));
     bad.forEach((i) => i.classList.add("is-bad"));
     if (bad.length) {
       bad[0].focus();
       return toast(bad[0] === addr ? t.errAddr : bad[0] === reg ? t.errReg : t.err);
     }
+    const choice = picker?.read();
+    if (picker && !choice) return;
+    if (choice) st.how = choice.method;
     go.disabled = true;
     go.textContent = t.sending;
     try {
@@ -693,7 +700,7 @@ export function openCheckoutPopup(item: PopupItem, ctx: PopupContext) {
             email: st.email.trim(),
             ...(st.who === "company" && st.company ? { reg: st.company.reg } : {}),
           },
-          delivery: {
+          delivery: choice ?? {
             method: st.how,
             address: st.how === "delivery" ? st.addr.trim() : "",
             flat: st.how === "delivery" ? st.flat.trim() : "",
@@ -724,8 +731,8 @@ export function openCheckoutPopup(item: PopupItem, ctx: PopupContext) {
     const cab = customer && cabinetUrl ? `${cabinetUrl}#order-${r.number}` : "";
     body.innerHTML = `<div class="hco-done"><div class="hco-ok">${ICON.check}</div><h2 id="hco-title">${esc(t.doneH)}</h2><span class="hco-num">${esc(r.number)}</span>
       <p class="hco-msg">${esc(t.doneP.replace("{n}", first).replace("{w}", st.how === "pickup" ? t.doneWp : t.doneWd))}</p>
-      <div class="hco-lines"><div><span>${esc(item.title)}</span><span>${eur(price)}</span></div><div><span>${esc(st.how === "pickup" ? t.pkH : t.dlH)}${r.zone ? ` · ${esc(r.zone)}` : ""}</span><span>${r.delivery ? eur(r.delivery) : esc(t.free)}</span></div>
-        <div><span>${esc(t.readyAt)}</span><span>${esc(ready)}</span></div><div><span>${esc(t.pay)}</span><span>${esc(t.payV)}</span></div><div class="is-tot"><span>${esc(t.doneTot)}</span><span>${eur(r.total)}</span></div></div>
+      <div class="hco-lines"><div><span>${esc(item.title)}</span><span>${eur(price)}</span></div><div><span>${esc(st.how === "pickup" ? t.pkH : t.dlH)}${r.zone ? ` · ${esc(r.zone)}` : ""}</span><span>${r.delivery ? cents(r.delivery) : esc(t.free)}</span></div>
+        <div><span>${esc(t.readyAt)}</span><span>${esc(ready)}</span></div><div><span>${esc(t.pay)}</span><span>${esc(t.payV)}</span></div><div class="is-tot"><span>${esc(t.doneTot)}</span><span>${cents(r.total)}</span></div></div>
       ${cab ? `<a class="hco-btn hco-btn-p" href="${esc(cab)}">${esc(t.cab)}</a>` : ""}<button type="button" class="hco-btn hco-btn-s" data-done>${esc(t.ok)}</button></div>`;
     sheet.scrollTop = 0;
     body.querySelector("[data-done]")!.addEventListener("click", close);

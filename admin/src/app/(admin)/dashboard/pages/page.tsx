@@ -2,14 +2,14 @@
 import { useSiteKey } from "@/components/admin/site-context";
 import { sitePath } from "@/lib/builder/site-links";
 import { pageHref } from "@/lib/builder/i18n";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Plus, File, ExternalLink, Trash2, RotateCcw } from "lucide-react";
 import { hasDraftChanges } from "@/lib/builder/workflows";
 import { useProject } from "@/lib/builder/client";
-import { AdminPanel, Segmented } from "@/components/admin/admin-panel";
+import { AdminPanel, SearchField, Segmented } from "@/components/admin/admin-panel";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { useAccess } from "@/components/admin/access-context";
 export default function Pages() {
   const { project, error, save } = useProject();
@@ -20,9 +20,19 @@ export default function Pages() {
     project?.pages.find((p) => p.id === project.layout.homePageId)?.slug ||
       "home",
   );
+  // Clients: straight to their website; pages and languages are switched inside the editor.
+  const router = useRouter();
+  const clientHome = isOwner
+    ? undefined
+    : (project?.pages.find((p) => p.id === project.layout.homePageId && !p.deletedAt) ||
+        project?.pages.find((p) => !p.deletedAt))?.slug;
+  useEffect(() => {
+    if (clientHome) router.replace(`/dashboard/pages/${clientHome}`);
+  }, [clientHome, router]);
   const [query, setQuery] = useState(""),
     [notice, setNotice] = useState("");
   const [trash, setTrash] = useState(false);
+  if (!isOwner && (clientHome || !project)) return <p role="status">{error || "Opening your website…"}</p>;
   return (
     <AdminPanel
       title="Pages"
@@ -38,13 +48,7 @@ export default function Pages() {
                 : []),
             ]}
           />
-          <Input
-            aria-label="Search pages"
-            placeholder="Search pages"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            className="h-10 min-w-0 flex-1 basis-full border-[#e2e2e2] bg-white px-3 text-sm sm:basis-60"
-          />
+          <SearchField label="Search pages" placeholder="Search pages" value={query} onChange={setQuery} />
           <Button
             variant="outline"
             className="h-10 px-4"

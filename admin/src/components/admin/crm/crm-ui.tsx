@@ -1,48 +1,42 @@
 "use client";
-import Link from "next/link";
+import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Segmented } from "@/components/admin/admin-panel";
 import { STATUS_LABELS, type ContactStatus } from "@/lib/builder/crm/shared";
 
 export const card = "rounded-[20px] bg-white";
 export const field =
-  "h-9 w-full rounded-lg bg-neutral-100 px-3 text-sm outline-none transition-shadow focus:bg-white focus:shadow-[0_0_0_2px_rgb(0_0_0/0.8)]";
-export const label = "mb-1 block text-xs text-neutral-500";
+  "h-11 w-full rounded-xl grey-field px-3.5 text-base outline-none placeholder:text-neutral-400 focus:shadow-[0_0_0_2px_rgb(0_0_0/0.8)]";
+export const label = "mb-1.5 block text-sm text-neutral-600";
 
 const tabs = [
-  { href: "/dashboard/crm", label: "Contacts", exact: true },
-  { href: "/dashboard/crm/pipeline", label: "Deals" },
-  { href: "/dashboard/crm/tasks", label: "Tasks" },
-  { href: "/dashboard/settings/crm", label: "CRM settings" },
-];
+  ["/dashboard/crm", "Customers"],
+  ["/dashboard/crm/pipeline", "Deals"],
+  ["/dashboard/crm/tasks", "Tasks"],
+  ["/dashboard/settings/crm", "Settings"],
+] as const;
 export function CrmTabs({ overdue = 0 }: { overdue?: number }) {
   const pathname = usePathname();
+  const active = tabs.slice(1).find(([href]) => pathname.startsWith(href))?.[0] ?? tabs[0][0];
   return (
-    <nav className="mb-6 flex gap-1 overflow-x-auto" aria-label="CRM">
-      {tabs.map((tab) => {
-        const active = tab.exact
-          ? pathname === tab.href || (/^\/dashboard\/crm\/[^/]+$/.test(pathname) && !tabs.some((t) => t.href === pathname))
-          : pathname.startsWith(tab.href);
-        return (
-          <Link
-            key={tab.href}
-            href={tab.href}
-            className={cn(
-              "flex shrink-0 items-center gap-2 rounded-lg px-3.5 py-2 text-sm transition-colors",
-              active ? "bg-black text-white" : "bg-white text-neutral-600 hover:text-black",
-            )}
-          >
-            {tab.label}
-            {tab.label === "Tasks" && overdue > 0 && (
-              <span className={cn("rounded-full px-1.5 text-[11px] font-semibold", active ? "bg-white text-black" : "bg-red-600 text-white")}>
-                {overdue}
-              </span>
-            )}
-          </Link>
-        );
-      })}
-    </nav>
+    <Segmented
+      className="max-sm:w-full max-sm:overflow-x-auto"
+      active={active}
+      items={tabs.map(([href, name]) => [
+        href,
+        name === "Tasks" && overdue > 0 ? (
+          <>
+            {name}
+            <span className="ml-2 rounded-full bg-red-600 px-1.5 text-xs font-semibold text-white">{overdue}</span>
+          </>
+        ) : (
+          name
+        ),
+        href,
+      ])}
+    />
   );
 }
 
@@ -54,13 +48,13 @@ const statusTone: Record<ContactStatus, string> = {
 };
 export function StatusPill({ status }: { status: ContactStatus }) {
   return (
-    <span className={cn("inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs", statusTone[status])}>
+    <span className={cn("inline-block whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium", statusTone[status])}>
       {STATUS_LABELS[status]}
     </span>
   );
 }
 export function Tag({ children }: { children: React.ReactNode }) {
-  return <span className="inline-block rounded-md bg-neutral-100 px-1.5 py-0.5 text-[11px] text-neutral-600">{children}</span>;
+  return <span className="inline-block rounded-full bg-[#fff] px-2.5 py-1 text-xs text-neutral-700">{children}</span>;
 }
 
 export function Dialog({
@@ -74,17 +68,23 @@ export function Dialog({
   children: React.ReactNode;
   wide?: boolean;
 }) {
-  return (
-    <div className="fixed inset-0 z-100 grid place-items-center overflow-y-auto bg-black/20 p-4" onClick={onClose}>
+  // On the body, not in the panel: the panel's animation would cut the window at its edge.
+  return createPortal(
+    <div
+      className="admin-surface admin-soft-lines fixed inset-0 z-100 flex overflow-y-auto bg-black/20 p-4"
+      onClick={(e) => {
+        e.stopPropagation();
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div
         role="dialog"
         aria-label={title}
-        className={cn(card, "w-full p-5 sm:p-6", wide ? "max-w-2xl" : "max-w-md")}
-        onClick={(e) => e.stopPropagation()}
+        className={cn("m-auto w-full rounded-[20px] bg-[#fff] p-5 sm:p-6", wide ? "max-w-3xl" : "max-w-md")}
         onKeyDown={(e) => e.key === "Escape" && onClose()}
       >
         <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 className="text-base font-semibold">{title}</h2>
+          <h2 className="text-lg font-semibold">{title}</h2>
           <button
             type="button"
             aria-label="Close"
@@ -96,7 +96,8 @@ export function Dialog({
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 export function ErrorLine({ error }: { error: string }) {

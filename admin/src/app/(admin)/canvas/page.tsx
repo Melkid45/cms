@@ -17,10 +17,16 @@ export default function Canvas() {
     const receive = (event: MessageEvent) => {
       if (
         event.source !== parent ||
-        event.origin !== location.origin ||
-        event.data?.type !== "harbstone-preview"
+        event.origin !== location.origin
       )
         return;
+      if (event.data?.type === "harbstone-reveal") {
+        [...document.querySelectorAll<HTMLElement>("main [data-section-id]")]
+          .find((e) => e.dataset.sectionId === event.data.id)
+          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
+      if (event.data?.type !== "harbstone-preview") return;
       setData(event.data.payload);
     };
     window.addEventListener("message", receive);
@@ -33,9 +39,9 @@ export default function Canvas() {
       {...data}
       onSelectSection={
         data.editing
-          ? (id) =>
+          ? (id, hit) =>
               parent.postMessage(
-                { type: "harbstone-select-section", id },
+                { type: "harbstone-select-section", id, hit },
                 location.origin,
               )
           : undefined

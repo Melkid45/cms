@@ -17,6 +17,7 @@ import type { Project, Section, TemplateNode } from "./types";
 export const SHOP_STATUSES = [
   "new",
   "confirmed",
+  "ready",
   "shipped",
   "done",
   "cancelled",
@@ -32,6 +33,9 @@ export interface ShopOrderItem {
   qty: number;
   unitPrice: number;
   total: number;
+  // Only in the dashboard's answer, never stored: photo and main parts from the catalogue.
+  image?: string;
+  specs?: { key: string; value: string }[];
 }
 export interface ShopOrder {
   id: string;
@@ -64,6 +68,9 @@ export interface ShopOrder {
     // Zone of the website's delivery block (contact-v20) and its price for this order.
     zone?: string;
     price?: number;
+    // Delivery ways (delivery-ways.ts): the chosen way, its country and the parcel locker.
+    // The zone is then the name of the way; the address of a pickup is the shop's.
+    way?: { kind: "pickup" | "locker" | "courier" | "post"; country: string; carrier?: string; locker?: string };
   };
   // Order status messages: the buyer asked for WhatsApp or Telegram (consent text in consents).
   notify?: "whatsapp" | "telegram";
@@ -425,7 +432,7 @@ export function orderText(order: ShopOrder) {
     ),
     "",
     `Products: ${money(order.subtotal, order.currency)}`,
-    `Delivery: ${order.delivery.method === "pickup" ? "pickup" : `${order.delivery.zone ? `${order.delivery.zone}, ` : ""}${money(order.delivery.price ?? 0, order.currency)} — ${order.delivery.address}${order.delivery.flat ? `, ${order.delivery.flat}` : ""}`}`,
+    `Delivery: ${order.delivery.method === "pickup" ? ["pickup", order.delivery.address].filter(Boolean).join(", ") : `${order.delivery.zone ? `${order.delivery.zone}, ` : ""}${money(order.delivery.price ?? 0, order.currency)} — ${order.delivery.address}${order.delivery.flat ? `, ${order.delivery.flat}` : ""}`}`,
     `Total: ${money(order.total ?? order.subtotal, order.currency)} (payment on delivery or pickup)`,
     "",
     order.customer.company
@@ -483,7 +490,7 @@ export async function confirmToBuyer(
     const name = shopName.replace(/[\r\n]/g, " ").slice(0, 80);
     const delivery =
       order.delivery.method === "pickup"
-        ? t.pickup
+        ? [t.pickup, order.delivery.address].filter(Boolean).join(": ")
         : `${t.delivery}${order.delivery.zone ? ` (${order.delivery.zone})` : ""}: ${order.delivery.price ? money(order.delivery.price, order.currency) : t.free} — ${order.delivery.address}${order.delivery.flat ? `, ${order.delivery.flat}` : ""}`;
     await connection.transport.sendMail({
       from: connection.from,

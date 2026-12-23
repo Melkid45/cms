@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, Pencil, SkipForward } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { AdminPanel } from "@/components/admin/admin-panel";
+import { AdminPanel, Segmented } from "@/components/admin/admin-panel";
 import { cn } from "@/lib/utils";
 import { withSite } from "@/lib/builder/site-client";
 import {
@@ -83,31 +83,23 @@ export function Approvals() {
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0">
           <div className="mb-4 flex flex-wrap items-center gap-2">
-            <nav className="flex gap-1 overflow-x-auto" aria-label="Status">
-              {FILTERS.map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => setFilter(f.id)}
-                  className={cn(
-                    "flex shrink-0 items-center gap-2 rounded-lg px-3.5 py-2 text-sm transition-colors",
-                    filter === f.id ? "bg-black text-white" : "bg-white text-neutral-600 hover:text-black",
-                  )}
-                >
+            <Segmented
+              className="max-w-full overflow-x-auto"
+              active={filter}
+              onSelect={(id) => setFilter(id as typeof filter)}
+              items={FILTERS.map((f) => [
+                f.id,
+                <>
                   {f.label}
-                  {f.id === "open" && waiting > 0 && (
-                    <span className={cn("rounded-full px-1.5 text-[11px] font-semibold", filter === f.id ? "bg-white text-black" : "bg-amber-500 text-white")}>
-                      {waiting}
-                    </span>
-                  )}
-                </button>
-              ))}
-            </nav>
+                  {f.id === "open" && waiting > 0 && <span className="ml-1.5 font-normal text-neutral-500">{waiting}</span>}
+                </>,
+              ])}
+            />
             <select
               aria-label="Type"
               value={type}
               onChange={(e) => setType(e.target.value)}
-              className="h-9 rounded-lg bg-white px-3 text-sm text-neutral-700 shadow-[0_0_0_1px_rgb(0_0_0/0.06)] outline-none"
+              className="border px-3 outline-none"
             >
               <option value="">All types</option>
               {Object.entries(APPROVAL_TYPES).map(([id, label]) => (

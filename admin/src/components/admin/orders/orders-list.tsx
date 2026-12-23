@@ -4,7 +4,7 @@ import Link from "next/link";
 import { AlertCircle, ChevronRight } from "lucide-react";
 import { useAccess } from "@/components/admin/access-context";
 import { cn } from "@/lib/utils";
-import { Toolbar, chip, rowLine, subPanel } from "@/components/admin/admin-panel";
+import { Segmented, Toolbar, rowLine, subPanel } from "@/components/admin/admin-panel";
 import {
   api,
   formatDate,
@@ -70,27 +70,20 @@ export function OrdersList({
     <div>
       <Toolbar>
         {lead}
-        {filters
-          .filter((f) => isOwner || !f.ownerOnly)
-          .map((f) => (
-            <button
-              key={f.id}
-              onClick={() => setFilter(f.id)}
-              className={cn(
-                chip(filter === f.id),
-                "px-3",
-                filter !== f.id &&
-                  (f.id === "interview"
-                    ? "text-neutral-400"
-                    : f.id === "action" && count("action")
-                      ? "bg-amber-50 text-amber-800 hover:bg-amber-100"
-                      : ""),
-              )}
-            >
-              {f.label}
-              <span className="ml-1.5 opacity-60">{count(f.id)}</span>
-            </button>
-          ))}
+        <Segmented
+          className="max-w-full overflow-x-auto"
+          active={filter}
+          onSelect={(id) => setFilter(id as Filter)}
+          items={filters
+            .filter((f) => isOwner || !f.ownerOnly)
+            .map((f) => [
+              f.id,
+              <>
+                {f.label}
+                <span className={cn("ml-1.5 font-normal", f.id === "action" && count("action") ? "text-amber-700" : "text-neutral-500")}>{count(f.id)}</span>
+              </>,
+            ])}
+        />
       </Toolbar>
       {error && (
         <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">

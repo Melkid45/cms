@@ -18,9 +18,9 @@ export function adminBase(request: Request) {
 
 // After a page is published: draft social posts for new cards/pages, then send what is due.
 // Never throws (runs in after()).
-export async function approvalsAfterPublish(siteId: string, siteKey: string, pageId: string, baseUrl: string) {
+export async function approvalsAfterPublish(siteId: string, siteKey: string, pageId: string) {
   try {
-    const created = await socialOnPublish(siteId, siteKey, pageId, baseUrl);
+    const created = await socialOnPublish(siteId, siteKey, pageId);
     if (created) await dispatch(siteId);
   } catch (error) {
     console.error("approvals: after publish failed", error instanceof Error ? error.message : "");

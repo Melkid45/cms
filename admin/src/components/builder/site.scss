@@ -96,6 +96,8 @@
   margin-top: 16px;
 }
 .builder-lightbox {
+  outline: none;
+  margin: auto;
   border: 0;
   border-radius: var(--radius);
   padding: 56px 40px 32px;
@@ -124,6 +126,115 @@
   padding: 4px;
   cursor: pointer;
 }
+// Album viewer (gallery-v60): full screen, dark, previous / next and a counter.
+.builder-lightbox--album {
+  width: 100vw;
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 56px 72px 24px;
+  border-radius: 0;
+  color: #ffffff;
+  background: rgb(0 0 0 / 92%);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  // Two fingers zoom the photo (AlbumStage), never the page.
+  touch-action: none;
+  img {
+    width: auto;
+    max-width: 100%;
+    max-height: 100%;
+    margin: 0;
+    border-radius: 0;
+    user-select: none;
+    will-change: transform;
+  }
+  &[open] {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  h2 {
+    display: flex;
+    gap: 16px;
+    align-items: baseline;
+    margin: 0;
+  }
+  .builder-lightbox__close {
+    color: #ffffff;
+  }
+}
+.builder-lightbox__stage {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  margin-bottom: 16px;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+}
+.builder-lightbox__count {
+  font-size: 15px;
+  font-weight: 400;
+  opacity: 0.7;
+}
+.builder-lightbox__nav {
+  position: absolute;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-top: -24px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  color: #ffffff;
+  background: rgb(255 255 255 / 12%);
+  cursor: pointer;
+  &:hover {
+    background: rgb(255 255 255 / 24%);
+  }
+}
+.builder-lightbox__nav--prev {
+  left: 12px;
+}
+.builder-lightbox__nav--next {
+  right: 12px;
+}
+// Phone: the photo takes the whole width, the counter is on top, the name at the bottom, no arrows (swipe).
+@media (max-width: 800px) {
+  .builder-lightbox--album {
+    padding: 0;
+    background: #000000;
+    .builder-lightbox__stage {
+      margin: 0;
+    }
+    h2 {
+      position: absolute;
+      inset: auto 0 0;
+      padding: 16px 20px calc(20px + env(safe-area-inset-bottom));
+      font-size: 18px;
+      pointer-events: none;
+    }
+    .builder-lightbox__close {
+      z-index: 1;
+      top: 10px;
+      right: 8px;
+      padding: 12px;
+    }
+    .builder-lightbox__nav {
+      display: none;
+    }
+  }
+  .builder-lightbox--album .builder-lightbox__count {
+    position: fixed;
+    top: 22px;
+    left: 20px;
+  }
+}
 
 // Selection is confined to the editor iframe; published pages stay unchanged.
 .site-canvas[data-select-sections="true"] main [data-section-id] {
@@ -133,6 +244,14 @@
     outline: 3px solid var(--color-ink);
     outline-offset: -3px;
   }
+}
+// Editor: the text or picture under the pointer is marked, so it is clear what a click opens.
+.site-canvas[data-select-sections="true"] main [data-section-id] {
+  :is(h1, h2, h3, h4, p, li, a, button, img, label):hover {
+    outline: 2px solid #2f6bff;
+    outline-offset: 2px;
+  }
+  img:hover { outline-offset: -2px; }
 }
 // Section tones (section.tone): a coloured band edge to edge, the page keeps its rhythm.
 // --brand-* hold the site's final palette (after custom CSS), so tones can swap the colour variables.

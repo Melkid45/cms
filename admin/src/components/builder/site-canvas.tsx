@@ -12,6 +12,19 @@ import {
 } from "./site-canvas-markup";
 import { RuntimeCart, useLightbox, useSiteRuntime, type SiteRuntimeOptions } from "./site-runtime";
 import { siteFontVariables } from "./site-fonts";
+import type { EditorHit } from "./client-block-editor";
+// The card, picture and text under the pointer: the client's editor opens exactly that field.
+function hitOf(section: HTMLElement, x: number, y: number): EditorHit {
+  const under = document.elementsFromPoint(x, y).filter((e) => section.contains(e));
+  const own = (e: Element) => [...e.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim());
+  const target = under.find(own) as HTMLElement | undefined;
+  const text = target?.innerText?.trim().slice(0, 400);
+  return {
+    item: under.map((e) => e.closest<HTMLElement>("[data-item-id]")?.dataset.itemId).find(Boolean),
+    src: under.find((e) => e.tagName === "IMG")?.getAttribute("src") || undefined,
+    text: text || undefined,
+  };
+}
 // Website canvas rendered in the browser: editor preview, library pages and /canvas.
 // Public pages render the same markup on the server instead (SitePublicCanvas) and ship only
 // the runtime (site-runtime.tsx), not the templates and the project.
@@ -35,7 +48,7 @@ export function SiteCanvas({
   siteKey?: string;
   // Page language (multilingual websites): header/footer texts, menus, switcher, form notices.
   locale?: string;
-  onSelectSection?: (id: string) => void;
+  onSelectSection?: (id: string, hit?: EditorHit) => void;
   // Extra content after the sections (standalone service page).
   children?: ReactNode;
 }) {
@@ -72,7 +85,8 @@ export function SiteCanvas({
         const section = (event.target as Element).closest<HTMLElement>(
           "main [data-section-id]",
         );
-        if (section) onSelectSection(section.dataset.sectionId!);
+        if (section)
+          onSelectSection(section.dataset.sectionId!, hitOf(section, event.clientX, event.clientY));
       }}
       onKeyDownCapture={(event) => {
         if (!onSelectSection || !["Enter", " "].includes(event.key)) return;

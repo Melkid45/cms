@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { AdminPanel, Segmented, chip } from "../admin-panel";
+import { AdminPanel, Segmented } from "../admin-panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -40,7 +40,7 @@ interface Invoice {
   number: string;
   companyId: string;
   siteId: string;
-  kind: "setup" | "subscription" | "addon" | "change";
+  kind: "setup" | "subscription" | "addon" | "change" | "topup";
   description: string;
   amount: number;
   currency: "EUR";
@@ -92,10 +92,12 @@ async function fetchOverview(): Promise<Overview> {
   return body;
 }
 
+import { PackagesAdmin } from "./packages-admin";
 // One container, sections as toolbar tabs (same pattern as every admin screen).
 const tabs = [
   ["invoices", "Invoices"],
   ["clients", "Clients"],
+  ["packages", "Packages"],
   ["modules", "Modules"],
   ["prices", "Prices and rules"],
 ] as const;
@@ -158,21 +160,17 @@ export function BillingDashboard() {
             onSelect={(id) => setTab(id as (typeof tabs)[number][0])}
           />
           {tab === "invoices" && data && (
-            <div className="flex flex-wrap gap-2.5 lg:ml-auto">
-              {filters.map((item) => (
-                <button
-                  key={item.value}
-                  type="button"
-                  onClick={() => setInvoiceFilter(item.value)}
-                  className={chip(invoiceFilter === item.value)}
-                >
-                  {item.label}
-                  <span className="ml-1.5 opacity-60">
-                    {data.invoices.filter((invoice) => matchesFilter(invoice, item.value)).length}
-                  </span>
-                </button>
-              ))}
-            </div>
+            <Segmented
+              className="max-w-full overflow-x-auto lg:ml-auto"
+              active={invoiceFilter}
+              onSelect={(id) => setInvoiceFilter(id as typeof invoiceFilter)}
+              items={filters.map((item) => [
+                item.value,
+                <>
+                  {item.label} <span className="ml-1.5 font-normal text-neutral-500">{data.invoices.filter((invoice) => matchesFilter(invoice, item.value)).length}</span>
+                </>,
+              ])}
+            />
           )}
         </>
       }
@@ -215,6 +213,7 @@ export function BillingDashboard() {
               invoice as paid here.
             </p>
           )}
+          {tab === "packages" && <PackagesAdmin onChanged={load} />}
           {tab === "modules" && (
           <EnableModule
             data={data}
@@ -395,6 +394,7 @@ const kinds: Record<Invoice["kind"], string> = {
   setup: "Setup",
   subscription: "Hosting",
   addon: "Module",
+  topup: "Top-up",
   change: "Change",
 };
 

@@ -42,7 +42,7 @@ export type AuditPage = Pick<CmsPage, "id" | "title" | "slug" | "locale" | "seo"
 export const seoTitle = (page: Pick<CmsPage, "title" | "seo">) =>
   (page.seo.title || page.title).trim();
 const editorHref = (slug: string, anchor: string) =>
-  `/dashboard/pages/${slug}#${anchor}`;
+  `/dashboard/pages/${slug}/build#${anchor}`;
 const kb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.round(n / 1024)} KB`);
 
 // Internal link targets that resolve on this website: /site/{key}/[lang/]slug of a

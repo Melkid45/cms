@@ -5,6 +5,7 @@ import { withDoc } from "./doc-store";
 import { legacySiteId, StoreError } from "./server";
 import { notifyTeam } from "./notifications";
 import { mailConnection } from "./smtp";
+import { PACKS, type PackPrices, type SitePack, type WalletEntry } from "./packs-shared";
 // Business model (Vova, 2026-11-18): one-off setup fee, then a hosting/maintenance
 // subscription per website, monthly or yearly. Websites stay on Harbstone hosting.
 // Card payments are not connected yet: invoices are marked paid by the owner.
@@ -48,7 +49,7 @@ export interface Invoice {
   companyId: string;
   siteId: string;
   orderId?: string;
-  kind: "setup" | "subscription" | "addon" | "change";
+  kind: "setup" | "subscription" | "addon" | "change" | "topup";
   description: string;
   amount: number;
   currency: "EUR";
@@ -56,11 +57,17 @@ export interface Invoice {
   dueAt: string;
   // Subscription period this invoice pays for.
   periodEnd?: string;
+  // Top-ups: the client's wallet, or the separate Harbstone AI balance.
+  target?: "wallet" | "ai";
   paidAt?: string;
   status: "open" | "paid" | "void";
   reminders: number;
 }
-interface Store {
+export interface Store {
+  // Paid monthly packages (packs.ts).
+  packPrices?: PackPrices;
+  sitePacks?: SitePack[];
+  wallets?: Record<string, WalletEntry[]>;
   settings: BillingSettings;
   next: number;
   subscriptions: Subscription[];
@@ -85,6 +92,7 @@ export const defaultSettings = (): BillingSettings => ({
   reminderDays: [3, 14, 30, 50],
   addons: [],
 });
+export const billingStore = <T>(fn: (data: Store) => T | Promise<T>) => store(fn);
 const store = <T>(fn: (data: Store) => T | Promise<T>, write = true) =>
   withDoc<Store, T>(
     "billing",
@@ -104,7 +112,7 @@ const addPeriod = (from: string, plan: "monthly" | "yearly") => {
   else date.setUTCFullYear(date.getUTCFullYear() + 1);
   return date.toISOString();
 };
-function invoice(
+export function invoice(
   data: Store,
   input: Omit<
     Invoice,
@@ -269,6 +277,7 @@ export async function setInvoice(id: string, action: "paid" | "void" | "open") {
     if (action === "paid" && item.status !== "paid") {
       item.status = "paid";
       item.paidAt = new Date().toISOString();
+      if (item.kind === "topup" && item.target !== "ai") walletAdd(data, item.companyId, item.amount, "Top-up", item.id);
       if (item.kind === "subscription" && sub && item.periodEnd) {
         if (item.periodEnd > sub.paidUntil) sub.paidUntil = item.periodEnd;
       }
@@ -286,6 +295,8 @@ export async function setInvoice(id: string, action: "paid" | "void" | "open") {
         else start.setUTCFullYear(start.getUTCFullYear() - 1);
         sub.paidUntil = start.toISOString();
       }
+      if (item.kind === "topup" && data.wallets?.[item.companyId])
+        data.wallets[item.companyId] = data.wallets[item.companyId].filter((e) => e.invoiceId !== item.id);
       item.status = action;
       item.paidAt = undefined;
     }
@@ -293,6 +304,7 @@ export async function setInvoice(id: string, action: "paid" | "void" | "open") {
       const open = data.invoices.some(
         (i) =>
           i.siteId === sub.siteId &&
+          i.kind !== "topup" &&
           i.status === "open" &&
           i.dueAt < new Date().toISOString(),
       );
@@ -307,6 +319,30 @@ export async function setInvoice(id: string, action: "paid" | "void" | "open") {
 }
 // Daily run (cron or when the owner opens Billing): renewal invoices, reminders,
 // suspension after the grace period. Returns what happened.
+// The wallet of a client (company). Amounts are euros rounded to cents.
+export const walletBalance = (data: Pick<Store, "wallets">, companyId: string) =>
+  Math.round((data.wallets?.[companyId] ?? []).reduce((sum, e) => sum + e.amount, 0) * 100) / 100;
+export function walletAdd(data: Store, companyId: string, amount: number, text: string, invoiceId?: string) {
+  data.wallets ??= {};
+  (data.wallets[companyId] ??= []).push({ id: randomUUID(), at: new Date().toISOString(), amount, text, invoiceId });
+  // Money arrived: paused packages go on again.
+  if (amount > 0) syncPacks(data);
+}
+// Packages are prepaid: the next month is taken from the wallet when the paid one ends. Without
+// enough money the package (never the website) is paused until the next top-up.
+export function syncPacks(data: Store, now = new Date()) {
+  const iso = now.toISOString();
+  for (const pack of data.sitePacks ?? []) {
+    if (pack.paidUntil > iso) continue;
+    if (walletBalance(data, pack.companyId) < pack.price.monthly) {
+      pack.status = "paused";
+      continue;
+    }
+    if (pack.price.monthly) walletAdd(data, pack.companyId, -pack.price.monthly, `${PACKS[pack.packId].name}: 1 month`);
+    pack.paidUntil = addPeriod(iso, "monthly");
+    pack.status = "active";
+  }
+}
 export async function runBilling(now = new Date()) {
   const notices: {
     title: string;
@@ -318,6 +354,7 @@ export async function runBilling(now = new Date()) {
   const result = await store((data) => {
     const iso = now.toISOString();
     let created = 0;
+    syncPacks(data, now);
     for (const sub of data.subscriptions) {
       // Renewal invoice 7 days before the paid period ends.
       const hasOpen = data.invoices.some(
@@ -348,7 +385,7 @@ export async function runBilling(now = new Date()) {
       const overdue = data.invoices
         .filter(
           (i) =>
-            i.siteId === sub.siteId && i.status === "open" && i.dueAt < iso,
+            i.siteId === sub.siteId && i.kind !== "topup" && i.status === "open" && i.dueAt < iso,
         )
         .sort((a, b) => a.dueAt.localeCompare(b.dueAt));
       if (!overdue.length) {

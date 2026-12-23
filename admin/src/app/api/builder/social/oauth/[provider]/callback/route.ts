@@ -3,9 +3,10 @@ import { cookieValue } from "@/lib/builder/sites";
 import {
   finishMeta,
   finishTikTok,
-  publicBase,
+  backTo,
   STATE_COOKIE,
 } from "@/lib/builder/social/accounts";
+import { finishZernio } from "@/lib/builder/social/zernio";
 
 export const runtime = "nodejs";
 
@@ -22,11 +23,15 @@ export async function GET(
     new Response(null, {
       status: 302,
       headers: {
-        Location: `${publicBase()}/dashboard/settings/social?result=${encodeURIComponent(result)}`,
+        Location: backTo(query.get("state"), result),
         "Set-Cookie": `${STATE_COOKIE}=; Path=/api/builder/social/oauth; Max-Age=0; HttpOnly; SameSite=Lax; Secure`,
       },
     });
   try {
+    if (provider === "zernio") {
+      await finishZernio(query, cookieValue(request, STATE_COOKIE));
+      return back("connected");
+    }
     if (provider !== "meta" && provider !== "tiktok")
       throw new StoreError("Unknown network.", 404);
     const code = query.get("code"),
