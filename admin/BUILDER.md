@@ -561,3 +561,12 @@ Off by default, switched on per website in **Messages → Chat** (`/dashboard/ch
 - **Dashboard → AI content** (`/dashboard/photos`): everything generated and paid for (last 50), what it was made for, price, download, make it the main photo, photo style. Shown only for websites with `GAT_KEY_<SITE>`.
 - **Settings → On every page** (`lib/builder/shared-blocks.ts`, `POST /api/builder/shared`): blocks with identical content on at least 90% of the pages of a language (3 pages or more) are hidden in the client's page editor and changed here for all pages, draft and published at once.
 - **Size of a save:** `saveProject` sends pages without `history` and `published` (the server keeps its own). The proxy limit is 32 MB (`next.config.ts`), before it a longer body was cut and gave "Invalid request data".
+
+## Own server (2026-12-24)
+
+- The CMS also runs without Vercel: `next build` + `next start --hostname localhost --port 3001` behind a web server that ends HTTPS and sets `X-Forwarded-Proto`, `X-Forwarded-Host` and `X-Forwarded-For` (Caddy does this by itself). **Use `localhost`, not `127.0.0.1`:** with the IP Next treats the rewrite of a custom domain (`src/proxy.ts`) as an external address and answers 500.
+- Data are files in `CMS_DATA_DIRECTORY` (no Postgres or Blob needed). `admin/` and `frontend/` must lie side by side: the admin build reads the block styles of `frontend/src`.
+- Environment besides the usual keys: `NEXT_PUBLIC_SITE_URL` and `CMS_HOSTS` = the admin address, `HOSTING_A_RECORD` = server IP, `HOSTING_CNAME_TARGET` = the main domain, `SOCIAL_PUBLIC_URL` = the admin address. `CMS_AUTH_SECRET` must stay the same when data move: it encrypts stored access keys.
+- `/api/cron/*` must be called by the system's own schedule with `Authorization: Bearer CRON_SECRET` (social every 15 min, crm 10 min, domains 5 min, approvals hourly, backups and billing daily, analytics-report on Mondays, seo-assistant on the 1st). Only one installation with the same data may run `social`, otherwise posts go out twice.
+- `harbstone.app` = the website `harbstone` as a custom domain. A custom domain shows only its own website, so the web server sends `/login`, `/order` and `/site/<other>` to `admin.harbstone.app`.
+- Not done yet: automatic certificates for client domains (on-demand TLS with a check address), and the nameserver mode of the Domain screen still names Vercel's servers (`HOSTING_NAMESERVERS`).
