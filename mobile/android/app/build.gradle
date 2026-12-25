@@ -1,0 +1,75 @@
+plugins {
+    id "com.android.application"
+}
+
+// The upload key lives outside the repository: HARBSTONE_KEYSTORE = path of keystore.properties
+// (storeFile, storePassword, keyAlias, keyPassword). Without it release builds are not signed.
+def keys = new Properties()
+def keyFile = System.getenv("HARBSTONE_KEYSTORE")
+if (keyFile) new File(keyFile).withInputStream { keys.load(it) }
+
+// Notifications: HARBSTONE_FIREBASE = path of google-services.json, also outside the repository.
+// Without it the app is built without notifications.
+def firebase = System.getenv("HARBSTONE_FIREBASE")
+
+android {
+    namespace "app.harbstone.crm"
+    compileSdk 36
+
+    defaultConfig {
+        applicationId "app.harbstone.crm"
+        minSdk 26
+        targetSdk 36
+        versionCode 4
+        versionName "1.3"
+        buildConfigField "String", "ORIGIN", "\"https://admin.harbstone.app\""
+        manifestPlaceholders = [cleartext: "false"]
+        if (firebase) {
+            def google = new groovy.json.JsonSlurper().parse(new File(firebase))
+            def client = google.client.find { it.client_info.android_client_info.package_name == "app.harbstone.crm" }
+            resValue "string", "project_id", google.project_info.project_id
+            resValue "string", "gcm_defaultSenderId", google.project_info.project_number
+            resValue "string", "google_app_id", client.client_info.mobilesdk_app_id
+            resValue "string", "google_api_key", client.api_key[0].current_key
+        }
+    }
+    buildFeatures {
+        buildConfig true
+    }
+    signingConfigs {
+        if (keyFile) {
+            upload {
+                storeFile file(keys.getProperty("storeFile"))
+                storePassword keys.getProperty("storePassword")
+                keyAlias keys.getProperty("keyAlias")
+                keyPassword keys.getProperty("keyPassword")
+            }
+        }
+    }
+    buildTypes {
+        // For the emulator only: made-up data of a server on this computer (adb reverse tcp:3111 tcp:3111).
+        demo {
+            initWith debug
+            buildConfigField "String", "ORIGIN", "\"http://localhost:3111\""
+            manifestPlaceholders = [cleartext: "true"]
+        }
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt")
+            if (keyFile) signingConfig signingConfigs.upload
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation "androidx.activity:activity:1.11.0"
+    implementation "androidx.core:core:1.17.0"
+    implementation "androidx.core:core-splashscreen:1.2.0"
+    implementation "androidx.webkit:webkit:1.14.0"
+    implementation "com.google.firebase:firebase-messaging:26.0.3"
+}

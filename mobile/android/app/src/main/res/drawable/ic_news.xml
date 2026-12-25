@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The H of the brand, one colour, for the status bar. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M4,4h7v2h-1.5v5h5V6H13V4h7v2h-1.5v12H20v2h-7v-2h1.5v-5h-5v5H11v2H4v-2h1.5V6H4z" />
+</vector>

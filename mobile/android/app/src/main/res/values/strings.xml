@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Harbstone</string>
+    <string name="offline_title">No connection</string>
+    <string name="offline_text">Check the internet and try again.</string>
+    <string name="retry">Try again</string>
+    <string name="no_app">There is no app for this on the phone.</string>
+    <string name="downloading">Downloading…</string>
+    <string name="position_channel">Position on the way</string>
+    <string name="position_title">The buyer sees you on the map</string>
+    <string name="position_text">It switches off by itself when the order is handed over.</string>
+    <string name="position_stop">Switch off</string>
+    <string name="news_channel">Messages and orders</string>
+    <string name="lock_title">Unlock Harbstone</string>
+    <string name="lock_text">Use your fingerprint, face or phone code.</string>
+    <string name="unlock">Unlock</string>
+    <string name="use_password">Sign in with password</string>
+</resources>
