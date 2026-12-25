@@ -13,6 +13,7 @@ import { auditSite, aiChecks, LIMITS, type PageAudit } from "./audit";
 import { pageContent } from "./content";
 import { pageSlots, readTarget, writeTarget, type TextSlot } from "./fields";
 import { seoPack } from "./pack";
+import { alignProductSeo, productSeoFromPages } from "./product-seo";
 import { afterPublish } from "./publish";
 import {
   FAQ_HEADING,
@@ -102,7 +103,7 @@ const NUMBER = /\d[\d\s.,]*\d|\d/g;
 const numberKey = (value: string) => value.replace(/[\s.,]/g, "").replace(/^0+(?=\d)/, "");
 const numbersIn = (text: string) => (text.match(NUMBER) ?? []).map(numberKey).filter(Boolean);
 const PROMISE = /garant|гарант|guarant|warrant|garantie|bezmaksas|бесплатн|free of charge|kostenlos|labākais|лучш|the best|cheapest|lētākais|дешевл/i;
-function businessFacts(project: Project) {
+export function businessFacts(project: Project) {
   const b = project.seo?.business;
   return [
     `Name: ${b?.name || project.brand.name}`,
@@ -116,7 +117,7 @@ function businessFacts(project: Project) {
 }
 // Everything the website says (published pages, SEO texts, business facts): new texts may use
 // only numbers / promises found here.
-function siteCorpus(project: Project) {
+export function siteCorpus(project: Project) {
   const parts = [businessFacts(project), project.brand.name];
   for (const page of project.pages.filter((p) => !p.deletedAt && p.published)) {
     const snap = page.published!;
@@ -127,7 +128,7 @@ function siteCorpus(project: Project) {
   return { text: text.toLowerCase(), numbers: new Set(numbersIn(text)) };
 }
 type Corpus = ReturnType<typeof siteCorpus>;
-function factFlags(value: string, corpus: Corpus, pageText: string) {
+export function factFlags(value: string, corpus: Corpus, pageText: string) {
   const flags: string[] = [];
   const unknown = [...new Set(numbersIn(value))].filter((n) => !corpus.numbers.has(n));
   if (unknown.length) flags.push(`Number${unknown.length > 1 ? "s" : ""} not found on the website: ${unknown.slice(0, 4).join(", ")}`);
@@ -137,7 +138,7 @@ function factFlags(value: string, corpus: Corpus, pageText: string) {
   return flags;
 }
 const LV_DIACRITICS = /[āčēģīķļņšūž]/i;
-function languageFlags(value: string, locale: string) {
+export function languageFlags(value: string, locale: string) {
   if (locale === "lv" && value.length > 40 && !LV_DIACRITICS.test(value)) return ["Latvian text without diacritics: check spelling"];
   if (locale === "ru" && value.length > 20 && !/[а-яё]/i.test(value)) return ["Not in Russian"];
   if ((locale === "lv" || locale === "en" || locale === "de") && /[а-яё]{3}/i.test(value)) return ["Contains Cyrillic text"];
@@ -158,13 +159,13 @@ const stems = (value: string) =>
       .filter((w) => w.length > 3)
       .map((w) => w.slice(0, 5)),
   );
-function faqSectionOf(sections: Section[]) {
+export function faqSectionOf(sections: Section[]) {
   for (const section of sections.filter((s) => !s.hidden)) {
     const entry = definition(section.variant);
     if (entry?.family === "faq" && entry.repeaters?.length) return { section, entry, group: entry.repeaters[0] };
   }
 }
-function faqKeys(variant: string, template: number) {
+export function faqKeys(variant: string, template: number) {
   const entry = definition(variant);
   const group = entry?.repeaters?.[0];
   const fields = group?.items[template]?.fields ?? [];
@@ -252,7 +253,7 @@ function mockAnswer(tasks: PageTask[]) {
     }),
   });
 }
-function parseJson(text: string): unknown {
+export function parseJson(text: string): unknown {
   const body = text.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "").trim();
   try {
     return JSON.parse(body);
@@ -307,6 +308,7 @@ export async function runAssistant(
   options: { by: string; trigger: "manual" | "monthly"; mock?: boolean; maxPages?: number; pageIds?: string[] },
 ) {
   if (!(await seoPack(siteId))) throw new StoreError("The AI SEO assistant is part of the SEO pack.", 402);
+  await alignProductSeo(siteId);
   const project = await readProject(siteId);
   const state = await readAssistant(siteId);
   const settings = state.settings;
@@ -702,6 +704,83 @@ function aiSuggestions(project: Project, w: PageWork, out: AiPage, corpus: Corpu
   return list;
 }
 
+// ------------------------------------------------------------------ used by the SEO Pro plan (seo/plan.ts)
+// One paid call inside the monthly AI budget of the website; the cost is added to its account.
+export async function spend<T extends { cost: number }>(siteId: string, call: () => Promise<T>) {
+  const state = await readAssistant(siteId);
+  if ((state.months[month()]?.cost ?? 0) >= state.settings.budgetUsd)
+    throw new StoreError("The monthly AI budget of this website is used up.", 429);
+  const answer = await call();
+  await store(siteId, (doc) => {
+    const m = (doc.months[month()] ??= { cost: 0, calls: 0 });
+    m.cost = Math.round((m.cost + answer.cost) * 1e6) / 1e6;
+    m.calls += 1;
+  });
+  return answer;
+}
+export interface MetaProposal {
+  pageId: string;
+  title: string;
+  description: string;
+  keywords: string;
+}
+// Search texts for agreed phrases go into the approval queue. "safe": no unknown facts, right
+// length, page not locked by the studio.
+export async function queueMeta(siteId: string, proposals: MetaProposal[]) {
+  const project = await readProject(siteId);
+  const corpus = siteCorpus(project);
+  const now = new Date().toISOString();
+  const runId = newId();
+  const list: (Suggestion & { safe: boolean })[] = [];
+  for (const p of proposals) {
+    const page = project.pages.find((x) => x.id === p.pageId && !x.deletedAt && x.published);
+    if (!page) continue;
+    const text = pageContent(page.published!.sections).outline.join("\n");
+    const both = `${p.title}\n${p.description}`;
+    const flags = [...factFlags(both, corpus, text), ...languageFlags(p.description, page.locale)];
+    if (p.title.length > 65 || p.description.length < 60 || p.description.length > 165) flags.push("Check the length");
+    const seo = (field: "title" | "description" | "keywords", label: string, after: string): SuggestionChange => ({
+      target: { kind: "seo", field },
+      label,
+      before: page.seo[field],
+      after,
+      editable: true,
+    });
+    list.push({
+      id: newId(),
+      runId,
+      createdAt: now,
+      pageId: page.id,
+      pageTitle: page.title,
+      pageSlug: page.slug,
+      locale: page.locale,
+      type: "meta-title",
+      source: "ai",
+      risk: flags.length ? "medium" : "low",
+      impact: "high",
+      reason: `Search phrases agreed with the client: ${clip(p.keywords, 200)}`,
+      flags,
+      changes: [seo("title", "SEO title", p.title), seo("description", "Meta description", p.description), seo("keywords", "Keywords", p.keywords)],
+      status: "pending",
+      safe: !flags.length && page.clientAccess?.edit !== false && page.clientAccess?.publish !== false,
+    });
+  }
+  await store(siteId, (doc) => {
+    const pages = new Set(list.map((s) => s.pageId));
+    // A new plan replaces undecided search texts of the same pages.
+    for (const s of doc.suggestions)
+      if (s.status === "pending" && pages.has(s.pageId) && s.changes.some((c) => c.target.kind === "seo")) s.status = "stale";
+    doc.suggestions.unshift(
+      ...list.map((item) => {
+        const { safe, ...suggestion } = item;
+        void safe;
+        return suggestion;
+      }),
+    );
+  });
+  return list;
+}
+
 // ------------------------------------------------------------------ apply / undo
 function stillApplies(project: Project, s: Suggestion) {
   const page = project.pages.find((p) => p.id === s.pageId && !p.deletedAt);
@@ -813,7 +892,7 @@ function checkClient(page: CmsPage, s: Suggestion, publish: boolean, pack: boole
 }
 // Saves changed pages: draft only, or draft + the published copy patched with only these
 // changes (other unpublished draft edits stay unpublished).
-async function savePages(siteId: string, project: Project, originals: Map<string, CmsPage>, publish: boolean) {
+export async function savePages(siteId: string, project: Project, originals: Map<string, CmsPage>, publish: boolean) {
   if (!publish) return writeProject(project, undefined, "super-admin", { siteId });
   const now = new Date().toISOString();
   for (const [id, old] of originals) {
@@ -885,6 +964,7 @@ export async function decide(siteId: string, input: Decision, who: { name: strin
   const anyPublish = Object.values(results).some((r) => r.published);
   // Advice-only suggestions (no changes) only change status.
   if (list.some((s) => s.changes.length)) await savePages(siteId, next, originals, anyPublish);
+  if (anyPublish) await productSeoFromPages(siteId, next, [...originals.keys()]);
   if (anyPublish) for (const id of originals.keys()) void afterPublish(siteId, id);
   return store(siteId, (doc) => {
     for (const s of doc.suggestions.filter((x) => results[x.id])) {

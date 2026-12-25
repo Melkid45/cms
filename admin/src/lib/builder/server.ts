@@ -242,6 +242,7 @@ const schema = z.object({
     name: z.string().max(100),
     logo: z.string().max(2000),
     footerLogo: z.string().max(2000),
+    favicon: z.string().max(2000).optional(),
     primary: z.string().regex(/^#[0-9a-f]{6}$/i),
     secondary: z.string().regex(/^#[0-9a-f]{6}$/i),
     alternative: z.string().regex(/^#[0-9a-f]{6}$/i),

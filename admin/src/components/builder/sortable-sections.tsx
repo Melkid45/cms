@@ -73,10 +73,13 @@ export function SortableSection({
   section,
   children,
   disabled = false,
+  plain = false,
 }: {
   section: Section;
   children: ReactNode;
   disabled?: boolean;
+  // A row of a list instead of a card.
+  plain?: boolean;
 }) {
   const {
     attributes,
@@ -99,7 +102,7 @@ export function SortableSection({
           position: "relative",
           zIndex: isDragging ? 10 : undefined,
         }}
-        className={`scroll-mt-24 overflow-hidden rounded-lg border bg-white outline-none data-[preview-selected=true]:ring-2 data-[preview-selected=true]:ring-neutral-900 data-[preview-selected=true]:ring-offset-2 ${section.hidden ? "opacity-60" : ""} ${isDragging ? "border-black shadow-lg" : ""}`}
+        className={plain ? `outline-none ${isDragging ? "rounded-lg bg-white shadow-lg" : ""}` : `scroll-mt-24 overflow-hidden rounded-lg border bg-white outline-none data-[preview-selected=true]:ring-2 data-[preview-selected=true]:ring-neutral-900 data-[preview-selected=true]:ring-offset-2 ${section.hidden ? "opacity-60" : ""} ${isDragging ? "border-black shadow-lg" : ""}`}
       >
         {children}
       </div>

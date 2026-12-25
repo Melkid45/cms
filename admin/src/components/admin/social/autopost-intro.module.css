@@ -1,0 +1,193 @@
+/* The client chooses what and when, a post is prepared, agreed on and flies to three networks.
+   12 s loop; a still picture of the finished post with reduced motion. */
+.stage {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: 40px 24px;
+  background: #e8eefc;
+}
+.scene {
+  position: relative;
+  width: 320px;
+  height: 540px;
+}
+.card {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 2;
+  padding: 20px;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 12px 40px rgb(31 73 182 / 0.14);
+}
+.plan {
+  animation: plan 12s ease-out infinite both;
+}
+.post {
+  right: 20px;
+  left: 20px;
+  animation: post 12s ease-out infinite both;
+}
+.question {
+  margin: 16px 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.question:first-child {
+  margin-top: 0;
+}
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.option {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #f1f2f5;
+  color: #4b5060;
+  font-size: 13px;
+  font-weight: 500;
+}
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  margin-top: 18px;
+}
+.day {
+  padding: 8px 0;
+  border-radius: 10px;
+  background: #f1f2f5;
+  color: #4b5060;
+  font-size: 12px;
+  text-align: center;
+}
+.picked {
+  animation: pick 12s ease-out infinite;
+}
+.photo {
+  display: block;
+  height: 180px;
+  margin: 14px 0;
+  overflow: hidden;
+  border-radius: 12px;
+}
+.line {
+  display: block;
+  height: 8px;
+  margin-top: 8px;
+  border-radius: 4px;
+  background: #e3e6ee;
+  transform-origin: left;
+  animation: write 12s ease-out infinite;
+}
+.short {
+  width: 62%;
+  animation-name: write-short;
+}
+.yes {
+  display: block;
+  margin-top: 14px;
+  padding: 9px;
+  border-radius: 10px;
+  background: #2f5bd3;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: center;
+  animation: press 12s ease-out infinite;
+}
+.copy {
+  position: absolute;
+  top: 110px;
+  left: calc(50% - 36px);
+  z-index: 1;
+  width: 72px;
+  height: 72px;
+  overflow: hidden;
+  border: 4px solid #fff;
+  border-radius: 16px;
+  opacity: 0;
+  animation: fly 12s linear infinite;
+}
+.to0 { --x: -96px; }
+.to1 { --x: 0px; animation-delay: 0.16s; }
+.to2 { --x: 96px; animation-delay: 0.32s; }
+.networks {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  z-index: 3;
+  display: flex;
+  gap: 48px;
+  transform: translateX(-50%);
+}
+.network {
+  position: relative;
+}
+.done {
+  position: absolute;
+  right: -7px;
+  bottom: -7px;
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border: 2px solid #e8eefc;
+  border-radius: 50%;
+  background: #17803d;
+  color: #fff;
+  animation: done 12s ease-out infinite;
+}
+.done1 { animation-delay: 0.16s; }
+.done2 { animation-delay: 0.32s; }
+
+@keyframes plan {
+  0% { opacity: 0; transform: translateY(14px); }
+  4%, 40% { opacity: 1; transform: none; }
+  44%, 100% { opacity: 0; transform: translateY(-14px); }
+}
+@keyframes pick {
+  0% { background: #f1f2f5; color: #4b5060; transform: none; }
+  2% { background: #2f5bd3; color: #fff; transform: scale(0.94); }
+  4%, 60% { background: #2f5bd3; color: #fff; transform: none; }
+  61%, 100% { background: #f1f2f5; color: #4b5060; }
+}
+@keyframes post {
+  0%, 43% { opacity: 0; transform: translateY(14px); }
+  47%, 96% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: none; }
+}
+@keyframes write {
+  0%, 48% { transform: scaleX(0); }
+  54%, 100% { transform: scaleX(1); }
+}
+@keyframes write-short {
+  0%, 53% { transform: scaleX(0); }
+  58%, 100% { transform: scaleX(1); }
+}
+@keyframes press {
+  0%, 62% { background: #eef0f4; color: #4b5060; transform: none; }
+  65% { background: #2f5bd3; color: #fff; transform: scale(0.94); }
+  68%, 100% { background: #2f5bd3; color: #fff; transform: none; }
+}
+@keyframes fly {
+  0%, 67% { opacity: 0; transform: none; }
+  69% { opacity: 1; transform: none; animation-timing-function: ease-in-out; }
+  79% { opacity: 1; transform: translate(var(--x), 370px) scale(0.6); }
+  81%, 100% { opacity: 0; transform: translate(var(--x), 370px) scale(0.3); }
+}
+@keyframes done {
+  0%, 79% { opacity: 0; transform: scale(0); }
+  82% { opacity: 1; transform: scale(1.25); }
+  84%, 96% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plan { opacity: 0; }
+  .plan, .post, .picked, .line, .short, .yes, .copy, .done { animation: none; }
+}

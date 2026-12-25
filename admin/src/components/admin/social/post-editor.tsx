@@ -1,5 +1,6 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -31,8 +32,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import { Segmented } from "@/components/admin/admin-panel";
 import { cn } from "@/lib/utils";
 import { api, card, formatDate, StatusPill } from "../orders/shared";
+import { AiPhotoWidget, useAiPhotos } from "../catalog/ai-photos";
+import { useAccess } from "../access-context";
 import { statusLabel, type SocialInfo } from "./social-posts";
 
 const emptyFields: PostFields = { title: "", description: "", price: "", link: "" };
@@ -41,7 +45,7 @@ const heading = "text-base font-semibold";
 const hint = "text-xs leading-5 text-neutral-500";
 const chip = (on: boolean) =>
   cn(
-    "inline-flex h-8 items-center rounded-full px-3 text-sm transition-shadow",
+    "inline-flex h-11 items-center rounded-xl px-4 text-sm font-medium transition-colors",
     on
       ? "bg-neutral-900 text-white"
       : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200",
@@ -95,6 +99,9 @@ export function PostEditor({
   const [error, setError] = useState("");
   const [locale, setLocale] = useState(initial.sourceLocale);
   const [morePictures, setMorePictures] = useState(false);
+  const aiPhotos = useAiPhotos();
+  const [creating, setCreating] = useState(false);
+  const { isOwner } = useAccess();
   const [aiCost, setAiCost] = useState("");
   const [markUrl, setMarkUrl] = useState<Partial<Record<Network, string>>>({});
   const [markOpen, setMarkOpen] = useState<Network | "">("");
@@ -307,22 +314,13 @@ export function PostEditor({
                 );
               })}
             </div>
-            <div className="mt-5 flex flex-wrap gap-1 rounded-lg bg-neutral-100 p-1">
-              {post.languages.map((l) => (
-                <button
-                  key={l}
-                  type="button"
-                  onClick={() => setLocale(l)}
-                  className={cn(
-                    "h-8 flex-1 rounded-md px-3 text-sm",
-                    locale === l ? "bg-white font-medium shadow-sm" : "text-neutral-600",
-                  )}
-                >
-                  {LOCALE_NAMES[l] || l}
-                  {!ownText(l) && " (copy)"}
-                </button>
-              ))}
-            </div>
+            <Segmented
+              onGrey
+              className="mt-5 max-w-full overflow-x-auto"
+              active={locale}
+              onSelect={(id) => setLocale(id as typeof locale)}
+              items={post.languages.map((l) => [l, `${LOCALE_NAMES[l] || l}${ownText(l) ? "" : " (copy)"}`])}
+            />
             {post.languages.includes(locale) && (
               <div className="mt-4 grid gap-3">
                 <label className="grid gap-1.5 text-sm">
@@ -394,7 +392,7 @@ export function PostEditor({
                 hashtags). AI captions are switched off — the administrator can turn them on (paid).
               </p>
             )}
-            {info.ai.enabled && (
+            {info.ai.enabled && isOwner && (
               <p className={cn(hint, "mt-3")}>
                 AI captions: {info.ai.model}, usually under $0.001 each. This month $
                 {info.ai.spent.toFixed(4)} of ${info.ai.cap}. {aiCost}
@@ -514,6 +512,37 @@ export function PostEditor({
               The first selected image is the cover. Click it to set the point the crops keep
               in view.
             </p>
+            {aiPhotos && (
+              <div className="mt-4">
+                <Button type="button" variant="outline" aria-expanded={creating} onClick={() => setCreating(!creating)}>
+                  <Sparkles /> Create a photo with Harbstone AI
+                </Button>
+                {creating && (
+                  <div className="mt-3 rounded-2xl bg-[#f5f5f5] p-4">
+                    <AiPhotoWidget
+                      api={aiPhotos}
+                      product={{
+                        id: post.id,
+                        name: fieldsFor(post.sourceLocale).title || post.name,
+                        description: fieldsFor(post.sourceLocale).description,
+                        category: "",
+                        ...(main ? { image: main.startsWith("/") ? location.origin + main : main } : {}),
+                      }}
+                      onApplied={(asset) => {
+                        if (/\.mp4($|\?)/.test(asset.url)) {
+                          setNotice("The video is in your media library. Posts take photos only for now.");
+                          return;
+                        }
+                        edit({ images: [asset.url, ...post.images].slice(0, 4) });
+                        setCreating(false);
+                        setNotice("The new photo is the cover of this post.");
+                      }}
+                      onError={setError}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
             {main ? (
               <FocalPicker
                 url={main}
@@ -729,6 +758,15 @@ export function PostEditor({
             </div>
             <div className="mt-5 grid gap-2">
               <span className="text-sm font-medium">Schedule</span>
+              {!info.autopost && (
+                <p className="text-sm text-neutral-600">
+                  Posts that go out by themselves are part of Autoposting.{" "}
+                  <Link href="/dashboard/plans" className="font-medium text-black underline underline-offset-4">
+                    See plans
+                  </Link>
+                </p>
+              )}
+              {info.autopost && (<>
               <div className="flex flex-col gap-2 sm:flex-row">
                 <Input
                   type="datetime-local"
@@ -769,6 +807,7 @@ export function PostEditor({
                 Scheduled posts go out automatically only on connected networks; otherwise the
                 post waits for you to publish it by hand.
               </p>
+              </>)}
             </div>
           </section>
         </div>

@@ -38,7 +38,7 @@ export function compileRepeaters(nodes, family) {
       const id = `items-${repeaters.length + 1}`;
       // Item names for blocks whose family default would read wrong (library agent).
       const cls = items[0].attrs?.class || "";
-      const named = cls.includes("pricing__dish") ? "Dishes" : cls.includes("pricing__line") ? "Price rows" : cls.includes("team__person") ? "People" : cls.includes("gallery__compare") ? "Comparisons" : "";
+      const named = cls.includes("pricing__dish") ? "Dishes" : cls.includes("pricing__line") ? "Price rows" : cls.includes("team__person") ? "People" : cls.includes("gallery__compare") ? "Comparisons" : cls.includes("gallery__album") ? "Albums" : "";
       repeaters.push({
         id,
         label: named ||
@@ -61,6 +61,8 @@ export function compileRepeaters(nodes, family) {
         ...(items[0].attrs?.class?.includes("pricing__shop-card") && JSON.stringify(nodes).includes("data-catalog") ? { max: 80 } : {}),
         // Option picker pop-ups (pricing-v25) list a whole range of cases/frames.
         ...(items[0].attrs?.class?.includes("pricing__picker-option") ? { max: 40 } : {}),
+        // Album grids (gallery-v60) hold a whole stock of objects, each with its own photo list.
+        ...(items[0].attrs?.class?.includes("gallery__album") ? { max: 80 } : {}),
         items: items.map((node) => ({
           node,
           fields: [...new Set(fieldKeys(node))],

@@ -28,7 +28,7 @@ import {
   useCatalog,
 } from "@/components/admin/catalog/use-catalog";
 import {
-  AiPhotoWidget,
+  AiPhotoDialog,
   useAiPhotos,
   widgetProduct,
 } from "@/components/admin/catalog/ai-photos";
@@ -239,6 +239,9 @@ export default function CatalogPage() {
         <div className="ml-auto flex flex-wrap items-center gap-2.5">
           {
             <div className="flex flex-wrap gap-2">
+              <Button variant="outline" nativeButton={false} render={<Link href="/dashboard/shop/quick-edit" />}>
+                Quick edit
+              </Button>
               {aiApi && (
                 <Button
                   variant="outline"
@@ -282,29 +285,13 @@ export default function CatalogPage() {
       }
     >
       {data && aiApi && panel === "ai" && (
-        <section className="mb-6 rounded-xl bg-white p-6 shadow-sm">
-          <div className="mb-3 flex items-start justify-between gap-4">
-            <div>
-              <h3 className="text-sm font-medium">
-                AI photos for {aiProducts.length} products
-              </h3>
-              <p className="text-xs text-neutral-500">
-                The products shown in the list below (filter the list first,
-                then open this panel; up to 200). Applied photos become the
-                main photo of each product.
-              </p>
-            </div>
-            <Button variant="ghost" size="sm" onClick={() => setPanel("")}>
-              Close
-            </Button>
-          </div>
-          <AiPhotoWidget
+          <AiPhotoDialog
+            title={`AI photos for ${aiProducts.length} products`}
             api={aiApi}
             products={aiProducts}
-            onError={setError}
+            onClose={() => setPanel("")}
             onProduct={replace}
           />
-        </section>
       )}
       {data && panel === "import" && (
         <CatalogImport

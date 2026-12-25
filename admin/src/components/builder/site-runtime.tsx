@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import Splide from "@splidejs/splide";
 import "@splidejs/splide/css/core";
 import { mountSiteWidgets } from "./site-widgets";
@@ -533,16 +533,155 @@ export function useSiteRuntime(
     };
   }, [root, version, pageId, siteId, text, locale, lang, formsOff, checkoutId, checkoutHref, cartVariant, cartButton, checkoutPopup]);
 }
-type Photo = { url: string; alt: string; title: string; text: string };
+// album: every photo of an album card (gallery-v60), shown one by one with previous / next.
+type Photo = { url: string; alt: string; title: string; text: string; album?: string[]; index?: number };
+// A photo of an album may carry its own caption after "#": /photo.jpg#Porsche%20911. Without it the album's title stays.
+function photoCaption(url: string, title: string) {
+  const at = url.indexOf("#");
+  if (at < 0) return title;
+  try {
+    return decodeURIComponent(url.slice(at + 1)) || title;
+  } catch {
+    return title;
+  }
+}
+// One photo of an album. Touch: swipe sideways = next / previous, swipe down = close, two fingers or a
+// double tap = zoom inside the viewer (the page behind never zooms), one finger moves the zoomed photo.
+function AlbumStage({ url, alt, onStep, onClose }: { url: string; alt: string; onStep: (by: number) => void; onClose: () => void }) {
+  const image = useRef<HTMLImageElement>(null);
+  const view = useRef({ scale: 1, x: 0, y: 0 });
+  const points = useRef(new Map<number, { x: number; y: number }>());
+  const start = useRef({ x: 0, y: 0, moved: false, pinched: false });
+  const lastTap = useRef({ time: 0, x: 0, y: 0 });
+  const draw = (animate = false) => {
+    const { scale, x, y } = view.current;
+    if (!image.current) return;
+    image.current.style.transition = animate ? "transform 0.2s ease-out" : "none";
+    image.current.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale})`;
+  };
+  // Zoom so that the point under the fingers stays under them.
+  const zoomAt = (scale: number, px: number, py: number, stage: DOMRect) => {
+    const v = view.current;
+    const next = Math.min(5, Math.max(1, scale));
+    const cx = px - stage.left - stage.width / 2;
+    const cy = py - stage.top - stage.height / 2;
+    v.x = cx - ((cx - v.x) * next) / v.scale;
+    v.y = cy - ((cy - v.y) * next) / v.scale;
+    v.scale = next;
+  };
+  // The zoomed photo never leaves the screen.
+  const settle = (stage: DOMRect) => {
+    const v = view.current;
+    const width = image.current?.offsetWidth || 0;
+    const height = image.current?.offsetHeight || 0;
+    const maxX = Math.max(0, (width * v.scale - stage.width) / 2);
+    const maxY = Math.max(0, (height * v.scale - stage.height) / 2);
+    v.x = Math.min(maxX, Math.max(-maxX, v.x));
+    v.y = Math.min(maxY, Math.max(-maxY, v.y));
+    draw(true);
+  };
+  return (
+    <div
+      className="builder-lightbox__stage"
+      onPointerDown={(event) => {
+        if (event.pointerType === "mouse") return;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        points.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        if (points.current.size === 1) start.current = { x: event.clientX, y: event.clientY, moved: false, pinched: false };
+        else start.current.pinched = true;
+      }}
+      onPointerMove={(event) => {
+        const old = points.current.get(event.pointerId);
+        if (!old) return;
+        const stage = event.currentTarget.getBoundingClientRect();
+        const now = { x: event.clientX, y: event.clientY };
+        const v = view.current;
+        const other = [...points.current].find(([id]) => id !== event.pointerId)?.[1];
+        if (other) {
+          const before = Math.hypot(old.x - other.x, old.y - other.y) || 1;
+          const after = Math.hypot(now.x - other.x, now.y - other.y);
+          v.x += (now.x - old.x) / 2;
+          v.y += (now.y - old.y) / 2;
+          zoomAt((v.scale * after) / before, (now.x + other.x) / 2, (now.y + other.y) / 2, stage);
+        } else if (v.scale > 1) {
+          v.x += now.x - old.x;
+          v.y += now.y - old.y;
+        } else if (!start.current.pinched) {
+          const dx = now.x - start.current.x;
+          const dy = now.y - start.current.y;
+          v.x = Math.abs(dx) >= Math.abs(dy) ? dx : 0;
+          v.y = Math.abs(dy) > Math.abs(dx) ? Math.max(0, dy) : 0;
+        }
+        if (Math.hypot(now.x - start.current.x, now.y - start.current.y) > 8) start.current.moved = true;
+        points.current.set(event.pointerId, now);
+        draw();
+      }}
+      onPointerUp={(event) => {
+        if (!points.current.delete(event.pointerId) || points.current.size) return;
+        const stage = event.currentTarget.getBoundingClientRect();
+        const v = view.current;
+        const { moved, pinched } = start.current;
+        if (!moved && !pinched) {
+          const tap = { time: event.timeStamp, x: event.clientX, y: event.clientY };
+          const last = lastTap.current;
+          const twice = tap.time - last.time < 320 && Math.hypot(tap.x - last.x, tap.y - last.y) < 40;
+          lastTap.current = twice ? { time: 0, x: 0, y: 0 } : tap;
+          if (twice) zoomAt(v.scale > 1 ? 1 : 2.5, tap.x, tap.y, stage);
+        } else if (!pinched && v.scale === 1) {
+          if (Math.abs(v.x) > 50) return onStep(v.x < 0 ? 1 : -1);
+          if (v.y > 110) return onClose();
+        }
+        if (v.scale === 1) v.x = v.y = 0;
+        settle(stage);
+      }}
+      onPointerCancel={(event) => {
+        points.current.delete(event.pointerId);
+        settle(event.currentTarget.getBoundingClientRect());
+      }}
+      onClick={(event) => {
+        // Mouse: a click beside the photo closes the viewer.
+        if (event.target === event.currentTarget && (event.nativeEvent as PointerEvent).pointerType === "mouse") onClose();
+      }}
+    >
+      <img ref={image} src={url} alt={alt} draggable={false} />
+    </div>
+  );
+}
 // Image lightbox for gallery photos and project cards ([data-gallery-photo], [data-project]).
 export function useLightbox() {
   const lightbox = useRef<HTMLDialogElement>(null);
   const [photo, setPhoto] = useState<Photo | null>(null);
   useEffect(() => {
-    if (photo && !lightbox.current?.open) lightbox.current?.showModal();
+    if (photo && lightbox.current && !lightbox.current.open) {
+      lightbox.current.showModal();
+      // Focus on the window itself: no ring around the cross on opening.
+      lightbox.current.focus();
+    }
+    // The neighbours load ahead, so a swipe shows them at once.
+    const album = photo?.album;
+    if (album && album.length > 1)
+      for (const by of [1, album.length - 1]) new Image().src = album[((photo.index || 0) + by) % album.length];
   }, [photo]);
+  const step = (by: number) =>
+    setPhoto((p) => {
+      if (!p?.album?.length) return p;
+      const index = (((p.index || 0) + by) % p.album.length + p.album.length) % p.album.length;
+      return { ...p, index, url: p.album[index] };
+    });
   const onClick = (event: React.MouseEvent) => {
-    const button = (event.target as Element).closest<HTMLElement>(
+    const target = event.target as Element;
+    // Album of a card or block (data-album): opens from its photo, its buttons and links to #album.
+    const holder = target.closest<HTMLElement>("[data-album]");
+    const trigger = target.closest<HTMLElement>("a,button,img");
+    const href = trigger?.closest("a")?.getAttribute("href") ?? "#album";
+    if (holder && trigger && holder.contains(trigger) && href.endsWith("#album")) {
+      const album = holder.dataset.album!.split(/\s+/).filter(Boolean);
+      const title = holder.querySelector("h2,h3")?.textContent || holder.querySelector("img")?.alt || "";
+      event.preventDefault();
+      setPhoto({ url: album[0], alt: title, title, text: "", album, index: 0 });
+      return;
+    }
+    const button = target.closest<HTMLElement>(
       "[data-gallery-photo],[data-project]",
     );
     if (!button) return;
@@ -550,22 +689,40 @@ export function useLightbox() {
     const image = card.querySelector<HTMLImageElement>("img");
     if (!image) return;
     event.preventDefault();
+    // Album links are separated by spaces or line breaks (<br> in the rendered text).
+    const list = card.querySelector<HTMLElement>("[data-gallery-album]");
+    const album = list
+      ? list.innerHTML.replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").split(/\s+/).filter(Boolean)
+      : [];
+    const title = card.querySelector("h3,h2")?.textContent || image.alt;
+    if (album.length) {
+      setPhoto({ url: album[0], alt: title, title, text: "", album, index: 0 });
+      return;
+    }
     setPhoto({
       // src = the full-size image (currentSrc may be a small responsive copy).
       url: image.src || image.currentSrc,
       alt: image.alt,
-      title: card.querySelector("h3,h2")?.textContent || image.alt,
+      title,
       text: card.querySelector("p")?.textContent || "",
     });
   };
+  const many = (photo?.album?.length || 0) > 1;
+  const caption = photo ? (photo.album ? photoCaption(photo.url, photo.title) : photo.title) : "";
   const dialog = (
     <dialog
       ref={lightbox}
-      className="builder-lightbox"
-      aria-label={photo?.title || "Image preview"}
+      tabIndex={-1}
+      className={`builder-lightbox${photo?.album ? " builder-lightbox--album" : ""}`}
+      aria-label={caption || "Image preview"}
       onClose={() => setPhoto(null)}
       onClick={(event) => {
         if (event.target === event.currentTarget) event.currentTarget.close();
+      }}
+      onKeyDown={(event) => {
+        if (!many) return;
+        if (event.key === "ArrowRight") step(1);
+        if (event.key === "ArrowLeft") step(-1);
       }}
     >
       <button
@@ -578,10 +735,31 @@ export function useLightbox() {
       </button>
       {photo && (
         <>
-          <img src={photo.url} alt={photo.alt} />
-          <h2 className="heading heading--sm">{photo.title}</h2>
+          {photo.album ? (
+            <AlbumStage key={`${photo.index}-${photo.url}`} url={photo.url} alt={caption} onStep={step} onClose={() => lightbox.current?.close()} />
+          ) : (
+            <img src={photo.url} alt={photo.alt} />
+          )}
+          <h2 className="heading heading--sm">
+            {caption}
+            {many && (
+              <span className="builder-lightbox__count">
+                {(photo.index || 0) + 1} / {photo.album!.length}
+              </span>
+            )}
+          </h2>
           {photo.text && (
             <p className="text text--md text--muted">{photo.text}</p>
+          )}
+          {many && (
+            <>
+              <button type="button" className="builder-lightbox__nav builder-lightbox__nav--prev" aria-label="Previous photo" onClick={() => step(-1)}>
+                <ChevronLeft size={32} />
+              </button>
+              <button type="button" className="builder-lightbox__nav builder-lightbox__nav--next" aria-label="Next photo" onClick={() => step(1)}>
+                <ChevronRight size={32} />
+              </button>
+            </>
           )}
         </>
       )}

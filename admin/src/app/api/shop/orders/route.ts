@@ -29,6 +29,8 @@ import {
   sendOrderMail,
   zonePrice,
 } from "@/lib/builder/shop";
+import { chooseWay, livePlan } from "@/lib/builder/delivery-plan";
+import { countryName, wayText } from "@/lib/builder/delivery-ways";
 import { zoneForAddress } from "@/lib/builder/shop-zones";
 import { lookupCompany } from "@/lib/builder/lv-register";
 import { formMessage, uiText } from "@/lib/builder/i18n";
@@ -90,6 +92,10 @@ const schema = z.object({
         lon: z.number().min(-180).max(180),
       })
       .nullish(),
+    // Websites with delivery ways (delivery-ways.ts).
+    way: text(40).default(""),
+    country: text(2).default(""),
+    locker: text(40).default(""),
   }),
   comment: text(2000).default(""),
   consents: z.array(text(400)).max(5).default([]),
@@ -213,7 +219,8 @@ export async function POST(request: Request) {
       (input.delivery.method === "delivery" && !settings.delivery.shipping)
     )
       throw new StoreError("Choose an available delivery method.");
-    if (input.delivery.method === "delivery" && !input.delivery.address)
+    const plan = await livePlan(input.site);
+    if (!plan && input.delivery.method === "delivery" && !input.delivery.address)
       throw new StoreError("Please fill in all required fields.");
     const project = await publishedSite(input.site);
     // The order is placed from a published checkout page (pricing-v24) of this website, or — on a
@@ -274,7 +281,12 @@ export async function POST(request: Request) {
     // The popup does not choose a zone: it follows from the address (shop-zones.ts), decided here.
     let zone = "",
       price = 0;
-    if (input.delivery.method === "delivery") {
+    // Delivery ways: the chosen way is checked for this address again.
+    const chosenWay = plan ? await chooseWay(plan, input.delivery, subtotal) : null;
+    if (chosenWay) {
+      zone = wayText(locale).name(chosenWay.way);
+      price = chosenWay.price;
+    } else if (input.delivery.method === "delivery") {
       const found = deliveryZones(project, locale);
       const zones = found?.zones || [];
       if (zones.length) {
@@ -343,8 +355,25 @@ export async function POST(request: Request) {
         email: input.customer.email,
         ...(company ? { company } : {}),
       },
-      delivery:
-        input.delivery.method === "delivery"
+      delivery: chosenWay
+        ? {
+            method: chosenWay.way.kind === "pickup" ? "pickup" : "delivery",
+            address:
+              chosenWay.way.kind === "pickup"
+                ? chosenWay.way.address || ""
+                : chosenWay.locker
+                  ? `${chosenWay.locker.name}, ${chosenWay.locker.address}`
+                  : [input.delivery.address, input.delivery.country === plan!.origin.country ? "" : countryName(input.delivery.country, locale)].filter(Boolean).join(", "),
+            ...(input.delivery.flat && !chosenWay.locker ? { flat: input.delivery.flat } : {}),
+            ...(chosenWay.point ? { point: chosenWay.point } : {}),
+            ...(chosenWay.way.kind === "pickup" && !price ? {} : { zone, price }),
+            way: {
+              kind: chosenWay.way.kind,
+              country: input.delivery.country,
+              ...(chosenWay.locker ? { carrier: chosenWay.way.carrier, locker: chosenWay.locker.id } : {}),
+            },
+          }
+        : input.delivery.method === "delivery"
           ? {
               method: "delivery",
               address: input.delivery.address,

@@ -1,2 +1,5 @@
-import { redirect } from "next/navigation";
-export default function Page() { redirect("/dashboard/shop/orders"); }
+import { ShopOrdersScreen } from "@/components/admin/shop-orders";
+
+export default function ShopOrdersPage() {
+  return <ShopOrdersScreen />;
+}

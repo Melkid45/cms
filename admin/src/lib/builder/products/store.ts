@@ -469,6 +469,20 @@ export async function patchProduct(
     return product;
   });
 }
+// Search texts written by the SEO tools (seo/product-seo.ts).
+export async function setProductSeo(siteId: string, items: { id: string; locale: Locale; title: string; description: string }[]) {
+  return mutate(siteId, (catalog) => {
+    for (const item of items) {
+      const product = catalog.products.find((p) => p.id === item.id);
+      const text = product?.text[item.locale];
+      if (!product || !text) continue;
+      text.seoTitle = item.title;
+      text.seoDescription = item.description;
+      product.revision++;
+      product.updatedAt = new Date().toISOString();
+    }
+  });
+}
 export async function deleteProducts(siteId: string, ids: string[]) {
   return mutate(siteId, (catalog) => {
     const removed = catalog.products.filter((p) => ids.includes(p.id));

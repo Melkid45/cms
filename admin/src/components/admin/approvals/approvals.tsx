@@ -1,11 +1,10 @@
 "use client";
-import { Select, SelectOption } from "@/components/ui/select";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, Pencil, SkipForward } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { AdminPanel } from "@/components/admin/admin-panel";
+import { AdminPanel, Segmented } from "@/components/admin/admin-panel";
 import { cn } from "@/lib/utils";
 import { withSite } from "@/lib/builder/site-client";
 import {
@@ -84,39 +83,31 @@ export function Approvals() {
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0">
           <div className="mb-4 flex flex-wrap items-center gap-2">
-            <nav className="flex gap-1 overflow-x-auto" aria-label="Status">
-              {FILTERS.map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => setFilter(f.id)}
-                  className={cn(
-                    "flex shrink-0 items-center gap-2 rounded-lg px-3.5 py-2 text-sm transition-colors",
-                    filter === f.id ? "bg-black text-white" : "bg-white text-neutral-600 hover:text-black",
-                  )}
-                >
+            <Segmented
+              className="max-w-full overflow-x-auto"
+              active={filter}
+              onSelect={(id) => setFilter(id as typeof filter)}
+              items={FILTERS.map((f) => [
+                f.id,
+                <>
                   {f.label}
-                  {f.id === "open" && waiting > 0 && (
-                    <span className={cn("rounded-full px-1.5 text-[11px] font-semibold", filter === f.id ? "bg-white text-black" : "bg-amber-500 text-white")}>
-                      {waiting}
-                    </span>
-                  )}
-                </button>
-              ))}
-            </nav>
-            <Select
+                  {f.id === "open" && waiting > 0 && <span className="ml-1.5 font-normal text-neutral-500">{waiting}</span>}
+                </>,
+              ])}
+            />
+            <select
               aria-label="Type"
-              value={String(type)}
-              onValueChange={(selectedValue) => setType(selectedValue)}
-              className="h-9 "
+              value={type}
+              onChange={(e) => setType(e.target.value)}
+              className="border px-3 outline-none"
             >
-              <SelectOption value="">All types</SelectOption>
+              <option value="">All types</option>
               {Object.entries(APPROVAL_TYPES).map(([id, label]) => (
-                <SelectOption key={id} value={String(id)}>
+                <option key={id} value={id}>
                   {label}
-                </SelectOption>
+                </option>
               ))}
-            </Select>
+            </select>
           </div>
           {!data && !error && <p className="text-sm text-neutral-500">Loading…</p>}
           {data && !items.length && (
@@ -265,6 +256,7 @@ function SettingsPanel({ data, onChange }: { data: ApprovalsOverview; onChange: 
   }
   const t = data.telegram;
   const row = "flex items-center justify-between gap-4 py-2.5";
+  const select = "h-8 rounded-lg bg-neutral-100 px-2 text-sm outline-none";
   return (
     <aside className="space-y-5">
       <section className={`${card} p-5`}>
@@ -291,19 +283,19 @@ function SettingsPanel({ data, onChange }: { data: ApprovalsOverview; onChange: 
           </label>
           <div className={row}>
             <span className="text-sm">Delivery</span>
-            <Select className="h-9" value={String(s.delivery)} onValueChange={(selectedValue) => void save({ delivery: selectedValue as ApprovalSettings["delivery"] })}>
-              <SelectOption value="instant">Each item at once</SelectOption>
-              <SelectOption value="daily">Once a day</SelectOption>
-            </Select>
+            <select className={select} value={s.delivery} onChange={(e) => void save({ delivery: e.target.value as ApprovalSettings["delivery"] })}>
+              <option value="instant">Each item at once</option>
+              <option value="daily">Once a day</option>
+            </select>
           </div>
           {s.delivery === "daily" && (
             <div className={row}>
               <span className="text-sm">Daily at</span>
-              <Select className="h-9" value={String(s.digestHour)} onValueChange={(selectedValue) => void save({ digestHour: Number(selectedValue) })}>
+              <select className={select} value={s.digestHour} onChange={(e) => void save({ digestHour: Number(e.target.value) })}>
                 {hours.map((h) => (
-                  <SelectOption key={h} value={String(h)}>{`${String(h).padStart(2, "0")}:00`}</SelectOption>
+                  <option key={h} value={h}>{`${String(h).padStart(2, "0")}:00`}</option>
                 ))}
-              </Select>
+              </select>
             </div>
           )}
           <label className={row}>
@@ -314,17 +306,17 @@ function SettingsPanel({ data, onChange }: { data: ApprovalsOverview; onChange: 
             <div className={row}>
               <span className="text-sm text-neutral-600">Nothing from</span>
               <span className="flex items-center gap-1.5 text-sm">
-                <Select aria-label="Quiet from" className="h-9" value={String(s.quietFrom)} onValueChange={(selectedValue) => void save({ quietFrom: Number(selectedValue) })}>
+                <select aria-label="Quiet from" className={select} value={s.quietFrom} onChange={(e) => void save({ quietFrom: Number(e.target.value) })}>
                   {hours.map((h) => (
-                    <SelectOption key={h} value={String(h)}>{`${String(h).padStart(2, "0")}:00`}</SelectOption>
+                    <option key={h} value={h}>{`${String(h).padStart(2, "0")}:00`}</option>
                   ))}
-                </Select>
+                </select>
                 to
-                <Select aria-label="Quiet to" className="h-9" value={String(s.quietTo)} onValueChange={(selectedValue) => void save({ quietTo: Number(selectedValue) })}>
+                <select aria-label="Quiet to" className={select} value={s.quietTo} onChange={(e) => void save({ quietTo: Number(e.target.value) })}>
                   {hours.map((h) => (
-                    <SelectOption key={h} value={String(h)}>{`${String(h).padStart(2, "0")}:00`}</SelectOption>
+                    <option key={h} value={h}>{`${String(h).padStart(2, "0")}:00`}</option>
                   ))}
-                </Select>
+                </select>
               </span>
             </div>
           )}

@@ -1,6 +1,7 @@
 import "server-only";
 import { aiComplete } from "../../ai";
 import type { Identity } from "../../access";
+import { primaryDomain } from "../../domains/store";
 import { readProject, StoreError } from "../../server";
 import { connectionStatus } from "../../social/accounts";
 import { captionFor, publishNetwork } from "../../social/publish";
@@ -46,12 +47,11 @@ async function renderAndSave(siteId: string, post: SocialPost, formats: FormatId
 }
 
 // Called after a page is published (api/builder PUT ?publish=). Returns new items.
-export async function socialOnPublish(siteId: string, siteKey: string, pageId: string, baseUrl: string) {
+export async function socialOnPublish(siteId: string, siteKey: string, pageId: string) {
   const state = await approvalsStore(siteId, (d) => ({ auto: d.settings.autoSocial, baseline: !!d.socialBaseline, seen: d.socialSeen ?? [] }), false);
   if (!state.auto) return 0;
   const project = await readProject(siteId);
-  const site = (project.website?.url || "").replace(/\/$/, "");
-  const options = sourceOptions(project, siteKey, /^https?:\/\//.test(site) ? site : baseUrl);
+  const options = sourceOptions(project, siteKey, await primaryDomain(siteId));
   // Two keys per source: its id and its content (language + title + picture), so a page that
   // is rebuilt with new card ids does not count as new products.
   const keysOf = (o: (typeof options)[number]) => [o.key, `c:${o.locale}|${o.fields.title}|${o.image}`.slice(0, 300)];

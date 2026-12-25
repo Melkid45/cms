@@ -1,5 +1,4 @@
 "use client";
-import { Select, SelectOption } from "@/components/ui/select";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -11,9 +10,8 @@ import {
   Eye,
   Pin,
   Plus,
-  Search,
 } from "lucide-react";
-import { rowLine } from "./admin-panel";
+import { rowLine, SearchField } from "./admin-panel";
 import { ClientQuickView } from "./client-quick-view";
 import {
   StudioStatus,
@@ -65,7 +63,7 @@ const tintOf = (id: string) =>
 
 type Sort = "attention" | "name" | "newest" | "activity";
 const grid =
-  "lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1.3fr)_56px_minmax(0,1.2fr)_64px_auto]";
+  "lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1.3fr)_56px_minmax(0,1.2fr)_64px_156px]";
 
 export function ClientsStudio({ data }: { data: StudioData }) {
   const workspace = useWorkspace();
@@ -263,33 +261,29 @@ export function ClientsStudio({ data }: { data: StudioData }) {
         <div className="flex flex-wrap items-center gap-2.5 pb-3">
           {/* No visible block title: the Clients KPI tile already names it (Vova). */}
           <h1 className="sr-only">Clients</h1>
-          <label className="relative min-w-0 flex-1 basis-full sm:basis-60">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-neutral-500" />
-            <Input
-              aria-label="Search clients"
-              placeholder="Search clients, sites, emails"
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                setPage(0);
-              }}
-              className={cn(control, "w-full pl-9")}
-            />
-          </label>
-          <Select
-            aria-label="Sort clients"
-            value={String(sort)}
-            onValueChange={(selectedValue) => {
-              setSort(selectedValue as Sort);
+          <SearchField
+            label="Search clients"
+            placeholder="Search clients, sites, emails"
+            value={query}
+            onChange={(value) => {
+              setQuery(value);
               setPage(0);
             }}
-            className="h-9 "
+          />
+          <select
+            aria-label="Sort clients"
+            value={sort}
+            onChange={(event) => {
+              setSort(event.target.value as Sort);
+              setPage(0);
+            }}
+            className={cn(control, "px-3")}
           >
-            <SelectOption value="attention">Needs attention</SelectOption>
-            <SelectOption value="activity">Recently updated</SelectOption>
-            <SelectOption value="name">Name A–Z</SelectOption>
-            <SelectOption value="newest">Newest first</SelectOption>
-          </Select>
+            <option value="attention">Needs attention</option>
+            <option value="activity">Recently updated</option>
+            <option value="name">Name A–Z</option>
+            <option value="newest">Newest first</option>
+          </select>
           <Button
             variant="outline"
             className={big}

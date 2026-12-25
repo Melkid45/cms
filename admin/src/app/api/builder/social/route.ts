@@ -2,8 +2,11 @@ import { z } from "zod";
 import { errorResponse, readJson, readProject, StoreError } from "@/lib/builder/server";
 import { authorizeSite } from "@/lib/builder/sites";
 import { aiStatus } from "@/lib/builder/ai";
+import { packActive } from "@/lib/builder/packs";
 import { siteLanguages } from "@/lib/builder/i18n";
+import { primaryDomain } from "@/lib/builder/domains/store";
 import { connectionStatus } from "@/lib/builder/social/accounts";
+import { readCatalog } from "@/lib/builder/products/store";
 import { sourceOptions } from "@/lib/builder/social/sources";
 import { publishNetwork } from "@/lib/builder/social/publish";
 import { removeRenders } from "@/lib/builder/social/render";
@@ -23,33 +26,26 @@ export const runtime = "nodejs";
 // website (owner, designer, client) may create, edit and mark posts; publishing through
 // a network needs an account the owner connected (Settings → Social accounts).
 
-function baseUrl(request: Request, websiteUrl?: string) {
-  const configured = (websiteUrl || process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/$/, "");
-  if (/^https?:\/\//.test(configured)) return configured;
-  const forwarded = request.headers.get("x-forwarded-host");
-  if (forwarded) {
-    const proto =
-      request.headers.get("x-forwarded-proto")?.split(",")[0].trim() ||
-      new URL(request.url).protocol.replace(":", "");
-    return `${proto === "https" ? "https" : "http"}://${forwarded.split(",")[0].trim()}`;
-  }
-  return new URL(request.url).origin;
-}
-
 export async function GET(request: Request) {
   try {
-    const { site } = await authorizeSite(request);
+    const { site, identity } = await authorizeSite(request);
     const project = await readProject(site.id);
-    const [posts, connections, ai] = await Promise.all([
+    const [posts, connections, ai, autopost] = await Promise.all([
       listPosts(site.id),
       connectionStatus(site.id),
       aiStatus(),
+      packActive(site.id, "autopost"),
     ]);
     const languages = siteLanguages(project);
+    const goods = new Set((await readCatalog(site.id)).products.flatMap((p) => Object.values(p.pages)));
     return Response.json(
       {
         posts,
-        sources: sourceOptions(project, site.key, baseUrl(request, project.website?.url)),
+        autopost: identity.role !== "client" || autopost,
+        sources: sourceOptions(project, site.key, await primaryDomain(site.id)).map((s) => ({
+          ...s,
+          goods: s.source.kind === "page" && goods.has(s.source.pageId || ""),
+        })),
         connections,
         languages: languages?.enabled ?? [project.pages[0]?.locale || "en"],
         defaultLanguage: languages?.default ?? project.pages[0]?.locale ?? "en",
@@ -82,7 +78,7 @@ export async function POST(request: Request) {
     let input: z.infer<typeof newPostInput>;
     if (parsed.data.sourceKey) {
       // The server reads the content itself; the browser only names the source.
-      const option = sourceOptions(project, site.key, baseUrl(request, project.website?.url)).find(
+      const option = sourceOptions(project, site.key, await primaryDomain(site.id)).find(
         (o) => o.key === parsed.data.sourceKey,
       );
       if (!option) throw new StoreError("This page or card no longer exists.", 404);
@@ -127,6 +123,9 @@ export async function PATCH(request: Request) {
       const parsed = postAction.safeParse(body);
       if (!parsed.success)
         throw new StoreError(parsed.error.issues[0]?.message || "Invalid action.");
+      const planned = parsed.data.action === "publish" || (parsed.data.action === "schedule" && !!parsed.data.at);
+      if (planned && identity.role === "client" && !(await packActive(site.id, "autopost")))
+        throw new StoreError("Scheduling and automatic publishing are part of Autoposting (see Plans).", 402);
       if (parsed.data.action === "publish")
         return Response.json(
           await publishNetwork(

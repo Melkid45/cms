@@ -1,8 +1,10 @@
 import "server-only";
 import { readRegistry } from "../sites";
 import { StoreError } from "../server";
-import { connected, publicBase } from "./accounts";
+import { connected, publicBase, zernioEnabled } from "./accounts";
+import { publishZernio } from "./zernio";
 import { publishFacebook, publishInstagram, publishTikTok } from "./providers";
+import { renderPost } from "./render";
 import { addHistory, findPost, postStore } from "./store";
 import {
   NETWORK_FORMAT,
@@ -57,12 +59,14 @@ export async function publishNetwork(
   const title = (post.fields[post.sourceLocale] ?? Object.values(post.fields)[0])?.title || post.name;
   let outcome: { ok: true; id: string; url?: string } | { ok: false; error: string };
   try {
-    const result = await providers[network]({
+    const input = {
       siteId,
       caption: captionFor(post, network),
       images: renders.map((r) => renderAddress(siteId, r.mediaId)),
       title,
-    });
+      attempt: `${postId}:${post.results[network]?.at ?? "first"}`,
+    };
+    const result = await (zernioEnabled() ? publishZernio(network, input) : providers[network](input));
     outcome = { ok: true, id: result.externalId, url: result.url };
   } catch (error) {
     outcome = {
@@ -108,7 +112,9 @@ export async function publishDuePosts() {
           (p) =>
             p.status === "scheduled" &&
             p.scheduledAt &&
-            new Date(p.scheduledAt).getTime() <= Date.now(),
+            new Date(p.scheduledAt).getTime() <= Date.now() &&
+            // Posts missed for longer (no network was connected) never go out all at once.
+            new Date(p.scheduledAt).getTime() > Date.now() - 86400000,
         ),
       false,
     );
@@ -119,8 +125,26 @@ export async function publishDuePosts() {
           skipped++;
           continue;
         }
-        await publishNetwork(site.id, post.id, network, "Schedule");
-        published++;
+        // One broken post never stops the others.
+        try {
+          if (!post.renders.some((r) => r.format === NETWORK_FORMAT[network])) {
+            post.renders = await renderPost(site.id, post);
+            await postStore(site.id, (data) => {
+              findPost(data, post.id).renders = post.renders;
+            });
+          }
+          const done = await publishNetwork(site.id, post.id, network, "Schedule");
+          if (done.results[network]?.status === "published") published++;
+        } catch (error) {
+          await postStore(site.id, (data) => {
+            const failed = data.posts.find((p) => p.id === post.id);
+            if (!failed) return;
+            const text = error instanceof StoreError ? error.message : "Publishing failed.";
+            failed.results[network] = { status: "failed", error: text, at: new Date().toISOString() };
+            if (failed.status !== "published") failed.status = "failed";
+            addHistory(failed, "Schedule", `${NETWORK_NAMES[network]} failed: ${text}`);
+          });
+        }
       }
   }
   return { published, skipped };

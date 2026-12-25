@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useProject } from "@/lib/builder/client";
 import { useAccess } from "@/components/admin/access-context";
 import Submissions from "@/components/admin/inbox";
-import { ChangeRequests } from "@/components/admin/change-requests";
+import { ClientDashboard } from "@/components/admin/client-dashboard";
 import { CrmOverview } from "@/components/admin/crm/crm-overview";
 import { definitions } from "@/lib/builder/catalog";
 import {
@@ -71,34 +71,22 @@ export function WebsiteOverview() {
       status: page.status,
       slug: page.slug,
     }));
-  // Clients also get change requests; designers keep the enquiries overview.
-  if (!isOwner && !canDesign)
-    return (
-      <>
-        <CrmOverview compact />
-        <Submissions overview />
-        <div className="mt-8">
-          <ChangeRequests />
-        </div>
-      </>
-    );
+  // Clients: visits and latest enquiries; designers keep the enquiries overview.
+  if (!isOwner && !canDesign) return <ClientDashboard />;
   if (!isOwner) return <Submissions overview />;
   return (
     <AdminPanel
       title="Overview"
-      toolbar={
-        <div className="ml-auto flex flex-wrap items-center gap-2.5">
-          {
-            <Button
-              nativeButton={false}
-              render={<Link href="/dashboard/pages/new" />}
-            >
-              <Plus data-icon="inline-start" /> Create page
-            </Button>
-          }
-        </div>
-      }
+      toolbar={<div className="ml-auto flex flex-wrap items-center gap-2.5">{
+          <Button
+            nativeButton={false}
+            render={<Link href="/dashboard/pages/new" />}
+          >
+            <Plus data-icon="inline-start" /> Create page
+          </Button>
+        }</div>}
     >
+
       <CrmOverview />
       <section className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
         {stats.map(({ label, value, note, icon: Icon }) => (

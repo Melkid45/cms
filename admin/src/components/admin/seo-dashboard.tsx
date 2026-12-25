@@ -222,7 +222,7 @@ export function SeoDashboard() {
                       <CheckList checks={p.ai.checks} />
                     </>
                   )}
-                  <Link href={`/dashboard/pages/${p.slug}#seo-panel`} className="inline-block text-xs font-medium underline-offset-2 hover:underline">
+                  <Link href={`/dashboard/pages/${p.slug}/build#seo-panel`} className="inline-block text-xs font-medium underline-offset-2 hover:underline">
                     Open page SEO
                   </Link>
                 </div>

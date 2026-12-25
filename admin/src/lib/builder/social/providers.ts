@@ -18,6 +18,8 @@ export interface PublishInput {
   // Public https JPEG/WebP URLs of the renders, first = cover.
   images: string[];
   title: string;
+  // One try of one post on one network.
+  attempt: string;
 }
 export interface PublishResult {
   externalId: string;

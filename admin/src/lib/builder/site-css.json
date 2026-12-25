@@ -36,21 +36,21 @@
   "site"
  ],
  "hashes": {
-  "base": "710907c4f4",
+  "base": "6bfc367db1",
   "header": "7aa94f7374",
   "footer": "e6c444903d",
-  "hero": "0ef6740741",
-  "about": "41023ae754",
+  "hero": "35c0a2594f",
+  "about": "0716edc3a7",
   "services": "f2276e90ed",
   "advantages": "b65cbcc45d",
-  "content": "a1166da9a8",
-  "projects": "c2214477ab",
-  "gallery": "2cc5d8bedf",
+  "content": "990cbecd1c",
+  "projects": "72b6861966",
+  "gallery": "180a6b106b",
   "process": "62a68ee31f",
-  "pricing": "86d641db71",
+  "pricing": "ffed8cd0bb",
   "testimonials": "776a85e7ae",
   "faq": "a1f026aa5b",
-  "contact": "fe0808edbb",
+  "contact": "72be3ad0e1",
   "logos": "2f2e1e05bc",
   "calculator": "2eacd38ec3",
   "team": "36bacaaa66",
@@ -69,6 +69,6 @@
   "button-theme": "b91725acef",
   "store-controls": "6bed069124",
   "refresh": "c0c38e3b6e",
-  "site": "559e6b8f8c"
+  "site": "deb87477c1"
  }
 }

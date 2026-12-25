@@ -25,6 +25,7 @@ type Draft = {
   name: string;
   logo: string;
   footerLogo: string;
+  favicon: string;
   website: WebsiteSettings;
   forms: FormSettings;
 };
@@ -60,6 +61,7 @@ function WebsiteSettingsEditor({ project }: { project: Project }) {
     name: project.brand.name,
     logo: project.brand.logo,
     footerLogo: project.brand.footerLogo,
+    favicon: project.brand.favicon || "",
     website: project.website || {
       url: "",
       contactEmail: "",
@@ -97,6 +99,7 @@ function WebsiteSettingsEditor({ project }: { project: Project }) {
                 name: value.name,
                 logo: value.logo,
                 footerLogo: value.footerLogo,
+                ...(isOwner ? { favicon: value.favicon } : {}),
               },
               website: value.website,
               forms: value.forms,
@@ -227,6 +230,12 @@ function WebsiteSettingsEditor({ project }: { project: Project }) {
                 onChange={(footerLogo) => patch({ footerLogo })}
               />
             </div>
+            {isOwner && (
+              <div className="space-y-3">
+                <Label>Favicon</Label>
+                <MediaPicker value={value.favicon} onChange={(favicon) => patch({ favicon })} />
+              </div>
+            )}
           </div>
         </section>
         <section hidden={tab !== "email"} className="rounded-xl border bg-white">

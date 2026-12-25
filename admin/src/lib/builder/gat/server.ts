@@ -69,3 +69,32 @@ export async function importImage(siteId: string, url: string, name: string) {
   await updateMedia(siteId, (media) => [asset, ...media]);
   return asset;
 }
+
+// The website's AI photo balance (its own account in the service) and a top-up there by card.
+export async function gatCall(siteKey: string, identity: Identity, path: string, body?: unknown) {
+  const { token } = await widgetToken(siteKey, identity);
+  const r = await fetch(`${gatBase()}/api/v1${path}`, {
+    method: body ? "POST" : "GET",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined,
+    cache: "no-store",
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!r.ok) throw new StoreError("The AI photo service is unavailable. Please try again.", 502);
+  return r.json();
+}
+export async function aiBalance(siteKey: string, identity: Identity) {
+  const data = (await gatCall(siteKey, identity, "/balance")) as { availableCents: number; cardPayments?: boolean };
+  return { balance: data.availableCents / 100, card: data.cardPayments === true };
+}
+// The payment page, or "" while the service does not take cards.
+export async function aiCheckout(siteKey: string, identity: Identity, amount: number, back: string) {
+  if (!(await aiBalance(siteKey, identity)).card) return "";
+  const data = (await gatCall(siteKey, identity, "/payments/checkout", {
+    amountCents: Math.round(amount * 100),
+    successUrl: back,
+    cancelUrl: back,
+  })) as { url?: string };
+  if (!data.url || !data.url.startsWith("https://")) throw new StoreError("The payment page did not open. Please try again.", 502);
+  return data.url;
+}

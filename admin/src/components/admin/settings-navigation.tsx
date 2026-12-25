@@ -12,6 +12,7 @@ export function SettingsNavigation({ children }: { children: React.ReactNode }) 
   const items = [
     ["Website", "/dashboard/settings/client"],
     ...(canDesign ? [["Website style", "/dashboard/settings/style"]] : []),
+    ["Shared blocks", "/dashboard/settings/shared"],
     ["Domain", "/dashboard/settings/domain"],
     ...(role !== "designer" ? [["CRM & Telegram", "/dashboard/settings/crm"]] : []),
     ...(isOwner ? [["Social accounts", "/dashboard/settings/social"], ["Backups", "/dashboard/settings/backups"]] : []),

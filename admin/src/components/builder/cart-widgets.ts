@@ -11,11 +11,8 @@ import { checkoutBody, checkoutComplete } from "./checkout-request";
 // With the website setting "Instant checkout popup" (store.checkout = "popup") there is no cart:
 // order buttons open checkout-popup.ts for that one product and no header cart link is added.
 import { uiText } from "@/lib/builder/i18n";
-import {
-  closeCheckoutPopup,
-  openCheckoutPopup,
-  popupItem,
-} from "./checkout-popup";
+import { mountDeliveryPicker, type DeliveryPicker } from "./delivery-picker";
+import { closeCheckoutPopup, openCheckoutPopup, popupItem } from "./checkout-popup";
 import { safeUrl } from "@/lib/builder/safe-url";
 import type { CartButton, CartVariant } from "@/lib/builder/types";
 
@@ -336,7 +333,9 @@ export function mountCartWidgets(
     status: HTMLElement | null = null,
     address: HTMLTextAreaElement | null = null,
     zoneSelect: HTMLSelectElement | null = null,
-    deliveryOn = false;
+    deliveryOn = false,
+    picker: DeliveryPicker | null = null,
+    pickedFor = NaN;
   let payment: ReturnType<typeof paymentChoice> | undefined;
   let checkoutSettings: CommerceSettings | undefined;
   let receiptEmailRequired = false;
@@ -392,9 +391,8 @@ export function mountCartWidgets(
       added.push(zoneSelect);
       on(zoneSelect, "change", () => render());
       const syncDelivery = () => {
-        const delivery = !!switches[1]
-          ?.querySelectorAll("button")[1]
-          ?.classList.contains("is-active");
+        if (picker) return;
+        const delivery = !!switches[1]?.querySelectorAll("button")[1]?.classList.contains("is-active");
         deliveryOn = delivery;
         address!.hidden = !delivery;
         address!.required = delivery;
@@ -546,6 +544,23 @@ export function mountCartWidgets(
               "Could not load checkout settings. Reload this page.";
         });
       if (switches[1]) on(switches[1], "click", () => setTimeout(syncDelivery));
+      // A website with delivery ways: country, ways and lockers instead of the pickup/delivery switch.
+      mountDeliveryPicker(
+        (node) => {
+          for (const old of [switches[1], pickup, address, zoneSelect]) if (old) old.style.display = "none";
+          undo.push(() => [switches[1], pickup].forEach((old) => old && (old.style.display = "")));
+          address!.before(node);
+          added.push(node);
+        },
+        { siteId, locale: options.locale || "en", signal, subtotal: () => read().reduce((s, l) => s + (l.price || 0) * l.qty, 0), money: (n) => money(n, read()[0]?.currency || "€"), onChange: () => picker && render() },
+      ).then((found) => {
+        if (!found) return;
+        picker = found;
+        deliveryOn = false;
+        address!.required = zoneSelect!.required = false;
+        address!.hidden = zoneSelect!.hidden = true;
+        render();
+      });
       undo.push(() => pickup && (pickup.hidden = false));
       syncDelivery();
       status = make("p", "cart-status text text--sm");
@@ -580,6 +595,8 @@ export function mountCartWidgets(
           return;
         }
         if (fields.some((f) => !f.hidden && !f.reportValidity())) return;
+        const choice = picker?.read();
+        if (picker && !choice) return;
         const switches = form.querySelectorAll<HTMLElement>("[data-segmented]");
         const second = (g?: Element) =>
           !!g?.querySelectorAll("button")[1]?.classList.contains("is-active");
@@ -631,7 +648,7 @@ export function mountCartWidgets(
                 phone: phone?.value || "",
                 email: email?.value || "",
               },
-              delivery: {
+              delivery: choice ?? {
                 method: second(switches[1]) ? "delivery" : "pickup",
                 address: address?.value || "",
                 zone: zoneSelect?.value || "",
@@ -724,14 +741,18 @@ export function mountCartWidgets(
       0,
     );
     const currency = lines[0]?.currency || "€";
-    const shipping = zoneCost(sum);
+    // Another total may reach "free from" of a way.
+    if (picker && pickedFor !== sum) {
+      pickedFor = sum;
+      return picker.refresh();
+    }
+    const picked = picker?.chosen();
+    const shipping = picked ? picked.price : zoneCost(sum);
     const rows: HTMLElement[] = [];
-    if (deliveryOn && zoneSelect?.value) {
+    const deliveryName = picked?.name || (deliveryOn && zoneSelect?.value);
+    if (deliveryName) {
       const row = make("span", "cart-total__delivery text text--md");
-      row.append(
-        make("span", "", `${t.delivery} · ${zoneSelect.value}`),
-        make("span", "", shipping ? money(shipping, currency) : t.free),
-      );
+      row.append(make("span", "", `${t.delivery} · ${deliveryName}`), make("span", "", shipping ? money(shipping, currency) : t.free));
       rows.push(row);
     }
     totalRow.replaceChildren(

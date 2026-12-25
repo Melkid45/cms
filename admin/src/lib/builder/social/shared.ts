@@ -112,6 +112,8 @@ export interface SocialPost {
 export interface SourceOption {
   key: string;
   source: PostSource;
+  // The page of a product in the catalog.
+  goods?: boolean;
   locale: string;
   image: string;
   images: string[];
@@ -125,6 +127,8 @@ export interface ConnectionStatus {
   configured: boolean;
   connected: boolean;
   account?: string;
+  // Sign-in route: api/builder/social/oauth/{connect}.
+  connect: string;
 }
 
 // Adds utm_source=<network>&utm_medium=social (keeps other parameters).

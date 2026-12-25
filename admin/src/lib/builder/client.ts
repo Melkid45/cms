@@ -57,7 +57,9 @@ export async function saveProject(
       {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(project),
+        // The server keeps published copies and history itself (preparePages): without them a large
+        // website stays far below the size limit of a request (Zcena: 20 MB of 24 were history).
+        body: JSON.stringify({ ...project, pages: project.pages.map((page) => ({ ...page, history: undefined, published: undefined })) }),
       },
     ),
     data = await response.json();

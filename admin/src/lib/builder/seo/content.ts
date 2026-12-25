@@ -120,6 +120,8 @@ const backgroundUrl = (style = "") =>
 const imageOf = (n: Node) =>
   n.tag === "img" ? n.attrs.src || "" : n.attrs["data-image"] || backgroundUrl(n.attrs.style);
 
+// Album photos (gallery-v60) are stored as a list of links: not a text of the page.
+export const linkList = /^(?:\/|https?:)\S+(?:\s+(?:\/|https?:)\S+)*$/;
 export function pageContent(sections: Section[]): PageContent {
   const content: PageContent = {
     headings: [],
@@ -201,7 +203,7 @@ export function pageContent(sections: Section[]): PageContent {
           if (value) content.outline.push("#".repeat(Number(n.tag[1]) + 1) + " " + value);
         } else if (["p", "li", "dd", "dt", "blockquote", "figcaption", "td"].includes(n.tag)) {
           const value = textOf(n);
-          if (value) content.outline.push(value);
+          if (value && !linkList.test(value)) content.outline.push(value);
         } else if (!["a", "button", "nav", "form", "select", "label"].includes(n.tag)) read(n.children);
       }
     };

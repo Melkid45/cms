@@ -12,7 +12,7 @@ import {
   type Suggestion,
   type SuggestionType,
 } from "@/lib/builder/seo/assistant-shared";
-import { AdminPanel } from "@/components/admin/admin-panel";
+import { AdminPanel, Segmented } from "@/components/admin/admin-panel";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -124,7 +124,7 @@ function SuggestionCard({
             {SUGGESTION_TYPES[s.type].label}
             <span className="ml-2 rounded bg-neutral-100 px-1.5 py-0.5 text-xs font-normal text-neutral-600">{s.locale.toUpperCase()}</span>
           </p>
-          <Link href={`/dashboard/pages/${s.pageSlug}`} className="text-xs text-neutral-500 underline-offset-2 hover:underline">
+          <Link href={`/dashboard/pages/${s.pageSlug}/build`} className="text-xs text-neutral-500 underline-offset-2 hover:underline">
             {s.pageTitle}
           </Link>
         </div>
@@ -284,8 +284,6 @@ export function SeoAssistant() {
   const langs = [...new Set(data.suggestions.map((s) => s.locale))];
   const approvedThisMonth = history.filter((s) => s.status === "approved" && s.decidedAt?.startsWith(data.month.id)).length;
   const scoreBefore = data.scores[data.month.id];
-  const chip = (active: boolean) =>
-    `rounded-full px-3 py-1 text-xs transition-colors ${active ? "bg-neutral-900 text-white" : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"}`;
 
   return (
     <AdminPanel
@@ -345,47 +343,45 @@ export function SeoAssistant() {
       {(notice || error) && <p className={`text-sm ${error ? "text-red-700" : "text-emerald-700"}`}>{error || notice}</p>}
 
       <div className="flex flex-wrap items-center gap-2">
-        {(["pending", "history", "report"] as const).map((t) => (
-          <button
-            key={t}
-            type="button"
-            aria-pressed={tab === t}
-            className={chip(tab === t)}
-            onClick={() => {
-              setTab(t);
-              if (t === "report") void loadReport(reportMonth);
-            }}
-          >
-            {t === "pending" ? `Waiting (${pending.length})` : t === "history" ? "History" : "Monthly report"}
-          </button>
-        ))}
+        <Segmented
+          className="max-w-full overflow-x-auto"
+          active={tab}
+          onSelect={(id) => {
+            setTab(id as typeof tab);
+            if (id === "report") void loadReport(reportMonth);
+          }}
+          items={[
+            ["pending", `Waiting ${pending.length}`],
+            ["history", "History"],
+            ["report", "Monthly report"],
+          ]}
+        />
+        {tab !== "report" && (
+          <>
+            <select aria-label="Type" className="w-48 border px-3 outline-none" value={type} onChange={(e) => setType(e.target.value as typeof type)}>
+              <option value="">All types</option>
+              {types.map((t) => (
+                <option key={t} value={t}>
+                  {SUGGESTION_TYPES[t].label}
+                </option>
+              ))}
+            </select>
+            {langs.length > 1 && (
+              <select aria-label="Language" className="w-44 border px-3 outline-none" value={lang} onChange={(e) => setLang(e.target.value)}>
+                <option value="">All languages</option>
+                {langs.map((l) => (
+                  <option key={l} value={l}>
+                    {l.toUpperCase()}
+                  </option>
+                ))}
+              </select>
+            )}
+          </>
+        )}
       </div>
 
       {tab !== "report" && (
         <>
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" className={chip(!type)} onClick={() => setType("")}>
-              All types
-            </button>
-            {types.map((t) => (
-              <button key={t} type="button" className={chip(type === t)} onClick={() => setType(t)}>
-                {SUGGESTION_TYPES[t].label}
-              </button>
-            ))}
-            {langs.length > 1 && (
-              <>
-                <span className="mx-1" />
-                <button type="button" className={chip(!lang)} onClick={() => setLang("")}>
-                  All languages
-                </button>
-                {langs.map((l) => (
-                  <button key={l} type="button" className={chip(lang === l)} onClick={() => setLang(l)}>
-                    {l.toUpperCase()}
-                  </button>
-                ))}
-              </>
-            )}
-          </div>
           {tab === "pending" && canDecide && pending.length > 0 && (
             <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl bg-neutral-50 px-4 py-3 text-sm">
               <label className="flex items-center gap-2">

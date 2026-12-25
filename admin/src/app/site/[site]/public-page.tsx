@@ -15,6 +15,8 @@ import {
   checkoutPopupOf,
 } from "@/components/builder/site-canvas-markup";
 import { SiteRuntime } from "@/components/builder/site-runtime";
+import { SiteChat } from "@/components/builder/site-chat";
+import { chatOn } from "@/lib/builder/chat";
 import { SiteAnalytics } from "@/components/builder/site-analytics";
 import { siteSuspended } from "@/lib/builder/billing";
 import {
@@ -132,6 +134,9 @@ export async function publicMetadata(
     title: { absolute: page.seo.title || page.title },
     description: page.seo.description,
     keywords: page.seo.keywords,
+    ...(project.brand.favicon
+      ? { icons: { icon: project.brand.favicon, apple: project.brand.favicon } }
+      : {}),
     alternates: {
       canonical: page.seo.canonical || absolute(pageHref(project, site.key, page)),
       ...(alternates.length > 1
@@ -281,6 +286,9 @@ export async function PublicPageView({
         />
       </SiteRuntime>
       <SiteAnalytics siteId={site.id} pageId={page.id} />
+      {(await chatOn(site.id)) && (
+        <SiteChat siteId={site.id} page={page.title} locale={page.locale || project.languages?.default || "en"} color={project.brand.primary} />
+      )}
     </>
   );
 }

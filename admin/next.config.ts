@@ -3,8 +3,10 @@ import path from "node:path";
 
 const nextConfig: NextConfig = {
   devIndicators: false,
+  // Dev only: script addresses change with this number, so browsers drop the copies they already keep.
+  ...(process.env.NODE_ENV === "production" ? {} : { deploymentId: "dev-3" }),
   // Dev only: lets the local dev server work through a Cloudflare quick tunnel.
-  allowedDevOrigins: ["*.trycloudflare.com"],
+  allowedDevOrigins: ["*.trycloudflare.com", "crm.harbstone.dev"],
   poweredByHeader: false,
   // Baseline browser protections for the admin and the public pages.
   async headers() {
@@ -43,6 +45,18 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      // Dev only: the tunnel's cache would keep changed scripts in visitors' browsers for hours.
+      ...(process.env.NODE_ENV === "production"
+        ? []
+        : [
+            {
+              source: "/_next/static/:path*",
+              headers: [
+                { key: "Cache-Control", value: "private, no-store" },
+                { key: "CDN-Cache-Control", value: "no-store" },
+              ],
+            },
+          ]),
       {
         // Self-hosted website fonts (app/site/site-fonts.css): file names carry a content hash.
         source: "/fonts/:file*",
@@ -57,6 +71,8 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  // The proxy cuts a longer request body without an error (default 10 MB); videos go up to 30 MB.
+  experimental: { proxyClientMaxBodySize: "32mb" },
   distDir: process.env.CMS_BUILD_DIRECTORY || ".next",
   turbopack: { root: path.resolve(__dirname, "..") },
   outputFileTracingRoot: path.resolve(__dirname, ".."),

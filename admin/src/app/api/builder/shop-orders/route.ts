@@ -11,11 +11,13 @@ import {
 import { z } from "zod";
 import { errorResponse, readJson, StoreError } from "@/lib/builder/server";
 import { authorizeSite } from "@/lib/builder/sites";
+import { readCatalog } from "@/lib/builder/products/store";
 import {
   deleteShopOrders,
   listShopOrders,
   SHOP_STATUSES,
   updateShopOrder,
+  type ShopOrder,
 } from "@/lib/builder/shop";
 
 // Shop orders of the selected website. Read and status changes: super admin and the
@@ -26,6 +28,24 @@ async function shopAccess(request: Request, ownerOnly = false) {
   if (access.identity.role === "designer")
     throw new StoreError("Shop orders are managed by the shop owner.", 403);
   return access;
+}
+// Adds photo and main parts of each ordered product: by its own page, else by its name
+// (catalogue cards). A part the buyer chose as an option comes from the order, not from here.
+async function withProducts(siteId: string, orders: ShopOrder[]) {
+  const { products } = await readCatalog(siteId);
+  const find = (item: ShopOrder["items"][number]) =>
+    products.find((p) => Object.values(p.pages).includes(item.pageId)) ??
+    products.find((p) => Object.values(p.text).some((t) => t.name === item.name));
+  return orders.map((order) => ({
+    ...order,
+    items: order.items.map((item) => {
+      const product = find(item);
+      if (!product) return item;
+      const text = product.text.en ?? product.text[order.locale as "lv"] ?? Object.values(product.text)[0];
+      const chosen = new Set(item.options.length ? product.options.flatMap((o) => o.choices.flatMap((c) => Object.values(c.name))) : []);
+      return { ...item, image: product.images[0], specs: (text?.topSpecs ?? []).filter((s) => s.value && !chosen.has(s.value)) };
+    }),
+  }));
 }
 export async function GET(request: Request) {
   try {
@@ -67,7 +87,7 @@ export async function GET(request: Request) {
         },
       );
     }
-    return Response.json(await listShopOrders(site.id), {
+    return Response.json(await withProducts(site.id, await listShopOrders(site.id)), {
       headers: { "Cache-Control": "no-store" },
     });
   } catch (error) {
@@ -93,9 +113,8 @@ export async function PATCH(request: Request) {
     )
       throw new StoreError("Choose an order and a valid update.");
     const { id, ...patch } = value.data;
-    return Response.json(
-      await updateShopOrder(site.id, id, { ...patch, actor: identity.id }),
-    );
+    const [order] = await withProducts(site.id, [await updateShopOrder(site.id, id, { ...patch, actor: identity.id })]);
+    return Response.json(order);
   } catch (error) {
     return errorResponse(error);
   }

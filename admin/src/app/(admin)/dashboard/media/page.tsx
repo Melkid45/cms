@@ -3,7 +3,7 @@
 import { useState, useRef } from "react";
 import { Upload } from "lucide-react";
 import { useProject, uploadMedia } from "@/lib/builder/client";
-import { AdminPanel } from "@/components/admin/admin-panel";
+import { AdminPanel, SearchField } from "@/components/admin/admin-panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 export default function MediaPage() {
@@ -17,7 +17,7 @@ export default function MediaPage() {
   return (
     <AdminPanel
       title="Media library"
-      toolbar={<div className="ml-auto flex flex-wrap items-center gap-2.5">{
+      toolbar={<><SearchField label="Search images" placeholder="Name of the image" value={query} onChange={setQuery} />{
           <>
             <input
               ref={input}
@@ -51,15 +51,8 @@ export default function MediaPage() {
               {busy ? "Uploading…" : "Upload images"}
             </Button>
           </>
-        }</div>}
+        }</>}
     >
-      <Input
-        aria-label="Search media"
-        className="mb-5 max-w-sm"
-        placeholder="Search images"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-      />
       <p role="status" className="mb-5 text-sm">
         {notice || error}
       </p>

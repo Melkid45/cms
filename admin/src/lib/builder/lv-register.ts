@@ -1,4 +1,5 @@
 import "server-only";
+import { foldText } from "./shop-zones";
 // Latvian open data used by the instant checkout popup (as the Zcena prototype's own server did):
 // the Register of Enterprises (company name and address by an 11-digit registration number) and
 // the address register VARIS (address suggestions with coordinates). data.gov.lv, free, no key;
@@ -43,8 +44,20 @@ export async function searchAddress(q: string) {
   if (query.length < 4) return [];
   const { records } = await datastore({ resource_id: VARIS, q: query, limit: "6" });
   return records
-    .filter((x) => x.STATUSS !== "DEL" && x.STD)
+    // Closed addresses have no coordinates.
+    .filter((x) => x.STATUSS !== "DEL" && x.STD && x.DD_N != null && x.DD_E != null)
     .map((x) => ({ label: String(x.STD), lat: Number(x.DD_N), lon: Number(x.DD_E) }));
+}
+
+// Point of a typed address: without the flat and the postcode, and only when its town is written
+// too (the same street and number exist in many towns).
+export async function addressPoint(address: string) {
+  const clean = address.replace(/,?\s*LV-?\d{4}/i, "").replace(/(\d+[a-zA-Z]?)\s*-\s*\d+/, "$1").trim();
+  const found = (await searchAddress(clean).catch(() => [])).find((x) => {
+    const town = x.label.split(",")[1]?.trim();
+    return !!town && foldText(clean).includes(foldText(town));
+  });
+  return found ? { lat: found.lat, lon: found.lon } : null;
 }
 
 // Small per-visitor limit for the public lookups (per server instance).

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Check, Mail, Merge, Pencil, Phone, Plus, Trash2 } from "lucide-react";
+import { Check, Merge, Pencil, Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -11,7 +11,8 @@ import {
   overdue,
   type ContactDetail,
 } from "@/lib/builder/crm/shared";
-import { CrmTabs, ErrorLine, StatusPill, Tag, card } from "./crm-ui";
+import { AdminPanel, subPanel } from "@/components/admin/admin-panel";
+import { CrmTabs, ErrorLine, StatusPill, Tag } from "./crm-ui";
 import { ContactForm } from "./contact-form";
 import { DealForm } from "./deal-form";
 import { TaskForm } from "./task-form";
@@ -26,8 +27,19 @@ const kindTone: Record<string, string> = {
   event: "bg-neutral-300",
 };
 
+// A link to one customer (from messages, tasks and Telegram).
 export function ContactCard({ id }: { id: string }) {
   const router = useRouter();
+  const { data } = useCrm();
+  return (
+    <AdminPanel title="Customer" toolbar={<CrmTabs overdue={data?.tasks.filter((t) => overdue(t)).length ?? 0} />}>
+      <ContactBody id={id} heading onDeleted={() => router.push("/dashboard/crm")} />
+    </AdminPanel>
+  );
+}
+
+// heading: the name on top, when the row of the list does not show it.
+export function ContactBody({ id, heading, onDeleted }: { id: string; heading?: boolean; onDeleted?: () => void }) {
   const crm = useCrm();
   const { data, busy, act } = crm;
   const [detail, setDetail] = useState<ContactDetail | null>(null);
@@ -57,73 +69,72 @@ export function ContactCard({ id }: { id: string }) {
   const tasks = data?.tasks.filter((t) => t.contactId === id) ?? [];
   const stage = (sid: string) => data?.stages.find((s) => s.id === sid);
   return (
-    <div className="rise-in">
-      <Link href="/dashboard/crm" className="mb-4 inline-flex items-center gap-1 text-sm text-neutral-500 hover:text-black">
-        <ArrowLeft className="size-4" /> Contacts
-      </Link>
-      <CrmTabs overdue={data?.tasks.filter((t) => overdue(t)).length ?? 0} />
+    <div>
       <ErrorLine error={loadError || crm.error} />
       {!c && !loadError && <p className="text-sm text-neutral-500">Loading…</p>}
       {c && (
-        <div className="grid gap-5 xl:grid-cols-[360px_minmax(0,1fr)]">
-          <div className="space-y-5">
-            <section className={`${card} p-5`}>
-              <div className="mb-3 flex items-start gap-3">
-                <div className="min-w-0 flex-1">
-                  <h1 className="break-words text-xl font-semibold tracking-[-0.02em]">
-                    {c.name || c.email || c.phone || "No name"}
-                    {c.test && <span className="ml-2 align-middle text-xs font-normal text-amber-700">TEST</span>}
-                  </h1>
-                  {c.company && <p className="text-sm text-neutral-500">{c.company}</p>}
+        <div className="grid gap-3 lg:grid-cols-2">
+          <div className="min-w-0 space-y-3">
+            <section className={cn(subPanel, "min-w-0 p-5")}>
+              {heading && (
+                <h2 className="mb-3 text-xl font-semibold break-words">
+                  {c.name || c.email || c.phone || "No name"}
+                  {c.test && <span className="ml-2 align-middle text-xs font-normal text-amber-700">TEST</span>}
+                </h2>
+              )}
+              {(heading || c.tags.length > 0) && (
+                <div className="mb-4 flex flex-wrap items-center gap-1.5">
+                  {heading && <StatusPill status={c.status} />}
+                  {c.tags.map((t) => (
+                    <Tag key={t}>{t}</Tag>
+                  ))}
                 </div>
-                <Button size="icon-sm" variant="ghost" aria-label="Edit contact" onClick={() => setEditing(true)}>
-                  <Pencil />
-                </Button>
-              </div>
-              <div className="mb-4 flex flex-wrap items-center gap-1.5">
-                <StatusPill status={c.status} />
-                {c.tags.map((t) => (
-                  <Tag key={t}>{t}</Tag>
-                ))}
-              </div>
-              <dl className="space-y-2.5 text-sm">
-                {c.phone && (
-                  <div className="flex items-center gap-2">
-                    <Phone className="size-4 text-neutral-400" />
-                    <a href={`tel:${c.phone.replace(/[^+\d]/g, "")}`} className="hover:underline">{c.phone}</a>
-                  </div>
-                )}
-                {c.email && (
-                  <div className="flex items-center gap-2">
-                    <Mail className="size-4 text-neutral-400" />
-                    <a href={`mailto:${c.email}`} className="break-all hover:underline">{c.email}</a>
-                  </div>
-                )}
-                <Fact label="Language" value={c.language ? c.language.toUpperCase() : "—"} />
-                <Fact label="Source" value={`${SOURCE_LABELS[c.source.kind]}${c.source.page ? ` · ${c.source.page}` : ""}`} />
+              )}
+              <dl className="space-y-2.5 text-base">
+                {c.phone && <Fact label="Phone" value={<a href={`tel:${c.phone.replace(/[^+\d]/g, "")}`} className="hover:underline">{c.phone}</a>} />}
+                {c.email && <Fact label="Email" value={<a href={`mailto:${c.email}`} className="break-all hover:underline">{c.email}</a>} />}
+                {c.company && <Fact label="Company" value={c.company} />}
+                {c.language && <Fact label="Language" value={new Intl.DisplayNames(["en"], { type: "language" }).of(c.language) ?? c.language} />}
+                <Fact label="Came from" value={`${SOURCE_LABELS[c.source.kind]}${c.source.page ? ` · ${c.source.page}` : ""}`} />
                 {c.source.utm && (
                   <Fact label="Campaign (UTM)" value={[c.source.utm.source, c.source.utm.medium, c.source.utm.campaign].filter(Boolean).join(" / ")} />
                 )}
-                <Fact label="Enquiries" value={String(c.enquiries)} />
-                <Fact label="Orders" value={c.orders ? `${c.orders} · ${money(c.revenue, c.currency)}` : "0"} />
-                {c.customerAccount && <Fact label="Shop account" value="Has a customer account on the website" />}
+                {c.enquiries > 0 && <Fact label="Messages" value={String(c.enquiries)} />}
+                {c.orders > 0 && <Fact label="Orders" value={`${c.orders}, ${money(c.revenue, c.currency)}`} />}
+                {c.customerAccount && <Fact label="Account" value="Registered on the website" />}
                 <Fact label="Added" value={formatDate(c.createdAt, zone)} />
               </dl>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Button variant="outline" className="h-10 bg-[#fff]" onClick={() => setEditing(true)}>
+                  <Pencil /> Edit
+                </Button>
+                <Button
+                  variant="ghost"
+                  className="h-10 text-neutral-600 hover:text-red-700"
+                  disabled={busy}
+                  onClick={async () => {
+                    if (!confirm("Delete this customer and the deals? Messages and orders stay.")) return;
+                    if (await act({ action: "contact.delete", ids: [c.id] })) onDeleted?.();
+                  }}
+                >
+                  <Trash2 /> Delete
+                </Button>
+              </div>
             </section>
 
-            <section className={`${card} p-5`}>
+            <section className={cn(subPanel, "min-w-0 p-5")}>
               <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-sm font-semibold">Deals</h2>
+                <h2 className="text-base font-semibold">Deals</h2>
                 <Button size="sm" variant="ghost" onClick={() => setDealOpen(true)}>
                   <Plus /> Deal
                 </Button>
               </div>
-              {!deals.length && <p className="text-xs text-neutral-500">No deals yet.</p>}
+              {!deals.length && <p className="text-sm text-neutral-500">No deals yet.</p>}
               <div className="space-y-2">
                 {deals.map((d) => (
-                  <Link key={d.id} href="/dashboard/crm/pipeline" className="block rounded-lg bg-neutral-50 p-3 text-sm hover:bg-neutral-100">
+                  <Link key={d.id} href="/dashboard/crm/pipeline" className="block rounded-xl bg-[#fff] p-3 text-base hover:bg-[#fafafa]">
                     <span className="block font-medium">{d.title}</span>
-                    <span className="text-xs text-neutral-500">
+                    <span className="text-sm text-neutral-500">
                       {stage(d.stageId)?.name} · {money(d.value, d.currency)}
                       {d.expectedDate && ` · ${formatDate(d.expectedDate, zone)}`}
                     </span>
@@ -132,17 +143,17 @@ export function ContactCard({ id }: { id: string }) {
               </div>
             </section>
 
-            <section className={`${card} p-5`}>
+            <section className={cn(subPanel, "min-w-0 p-5")}>
               <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-sm font-semibold">Tasks</h2>
+                <h2 className="text-base font-semibold">Tasks</h2>
                 <Button size="sm" variant="ghost" onClick={() => setTaskOpen(true)}>
                   <Plus /> Task
                 </Button>
               </div>
-              {!tasks.length && <p className="text-xs text-neutral-500">No tasks.</p>}
+              {!tasks.length && <p className="text-sm text-neutral-500">No tasks.</p>}
               <div className="space-y-1">
                 {tasks.map((t) => (
-                  <div key={t.id} className="flex items-start gap-2 rounded-lg p-2 text-sm hover:bg-neutral-50">
+                  <div key={t.id} className="flex items-start gap-2 rounded-lg py-2 text-base">
                     <button
                       type="button"
                       aria-label={t.done ? "Mark as not done" : "Mark as done"}
@@ -153,7 +164,7 @@ export function ContactCard({ id }: { id: string }) {
                     </button>
                     <span className="min-w-0 flex-1">
                       <span className={cn("block", t.done && "text-neutral-400 line-through")}>{t.title}</span>
-                      <span className={cn("text-xs", overdue(t) ? "text-red-600" : "text-neutral-500")}>
+                      <span className={cn("text-sm", overdue(t) ? "text-red-600" : "text-neutral-500")}>
                         {t.due ? formatDate(t.due, zone, true) : "No due date"} · {personName(data, t.assigneeId)}
                       </span>
                     </span>
@@ -163,15 +174,15 @@ export function ContactCard({ id }: { id: string }) {
             </section>
 
             {detail.duplicates.length > 0 && (
-              <section className={`${card} p-5`}>
-                <h2 className="mb-1 text-sm font-semibold">Possible duplicates</h2>
-                <p className="mb-3 text-xs text-neutral-500">Merging keeps all enquiries, orders, deals, tasks and notes on this contact.</p>
+              <section className={cn(subPanel, "min-w-0 p-5")}>
+                <h2 className="mb-1 text-base font-semibold">Possible duplicates</h2>
+                <p className="mb-3 text-sm text-neutral-500">Merging keeps all enquiries, orders, deals, tasks and notes on this contact.</p>
                 <div className="space-y-2">
                   {detail.duplicates.map((d) => (
-                    <div key={d.id} className="flex items-center gap-2 rounded-lg bg-neutral-50 p-2.5 text-sm">
+                    <div key={d.id} className="flex items-center gap-2 rounded-xl bg-[#fff] p-3 text-base">
                       <Link href={`/dashboard/crm/${d.id}`} className="min-w-0 flex-1 hover:underline">
                         <span className="block truncate">{d.name || d.email || d.phone}</span>
-                        <span className="block truncate text-xs text-neutral-500">{d.reason}</span>
+                        <span className="block truncate text-sm text-neutral-500">{d.reason}</span>
                       </Link>
                       <Button
                         size="sm"
@@ -189,20 +200,10 @@ export function ContactCard({ id }: { id: string }) {
                 </div>
               </section>
             )}
-            <Button
-              variant="ghost"
-              className="text-red-600 hover:bg-red-50 hover:text-red-700"
-              onClick={async () => {
-                if (!confirm("Delete this contact and its deals? Enquiries and orders stay in Inbox and Shop orders.")) return;
-                if (await act({ action: "contact.delete", ids: [c.id] })) router.push("/dashboard/crm");
-              }}
-            >
-              <Trash2 /> Delete contact
-            </Button>
           </div>
 
-          <section className={`${card} p-5`}>
-            <h2 className="mb-3 text-sm font-semibold">Timeline</h2>
+          <section className={cn(subPanel, "min-w-0 p-5")}>
+            <h2 className="mb-3 text-base font-semibold">History</h2>
             <form
               className="mb-6 space-y-2"
               onSubmit={async (e) => {
@@ -210,8 +211,8 @@ export function ContactCard({ id }: { id: string }) {
                 if (note.trim() && (await act({ action: "contact.note", id: c.id, text: note.trim() }))) setNote("");
               }}
             >
-              <Textarea aria-label="Note" rows={2} maxLength={4000} placeholder="Add a note: a call, an agreement, what to remember" value={note} onChange={(e) => setNote(e.target.value)} />
-              <Button size="sm" type="submit" disabled={busy || !note.trim()}>
+              <Textarea aria-label="Note" className="bg-[#fff]" rows={2} maxLength={4000} placeholder="Add a note: a call, an agreement, what to remember" value={note} onChange={(e) => setNote(e.target.value)} />
+              <Button className="h-10" type="submit" disabled={busy || !note.trim()}>
                 Add note
               </Button>
             </form>
@@ -220,7 +221,7 @@ export function ContactCard({ id }: { id: string }) {
                 <li key={i} className="grid grid-cols-[12px_minmax(0,1fr)] gap-3">
                   <span className={cn("mt-1.5 size-2.5 rounded-full", kindTone[item.kind])} />
                   <div className="min-w-0">
-                    <p className="text-sm">
+                    <p className="text-base">
                       {item.href ? (
                         <Link href={item.href} className="font-medium hover:underline">
                           {item.title}
@@ -229,8 +230,8 @@ export function ContactCard({ id }: { id: string }) {
                         <span className="font-medium">{item.title}</span>
                       )}
                     </p>
-                    {item.text && <p className="mt-1 whitespace-pre-wrap break-words rounded-lg bg-neutral-50 p-2.5 text-xs leading-5 text-neutral-700">{item.text}</p>}
-                    <p className="mt-1 text-[11px] text-neutral-400">
+                    {item.text && <p className="mt-1 whitespace-pre-wrap break-words rounded-xl bg-[#fff] p-3 text-sm leading-6 text-neutral-700">{item.text}</p>}
+                    <p className="mt-1 text-sm text-neutral-500">
                       {formatDate(item.at, zone, true)}
                       {item.by && ` · ${item.by}`}
                     </p>
@@ -258,10 +259,10 @@ export function ContactCard({ id }: { id: string }) {
     </div>
   );
 }
-function Fact({ label, value }: { label: string; value: string }) {
+function Fact({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="flex gap-3">
-      <dt className="w-28 shrink-0 text-xs leading-5 text-neutral-500">{label}</dt>
+      <dt className="w-28 shrink-0 text-sm leading-6 text-neutral-500">{label}</dt>
       <dd className="min-w-0 break-words">{value}</dd>
     </div>
   );

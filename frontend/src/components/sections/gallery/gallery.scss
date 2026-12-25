@@ -678,3 +678,25 @@ html:has(.gallery-dialog[open]) {
 .gallery--badged .gallery__tile .gallery__badge {
     z-index: 1;
 }
+
+// gallery-v60 Albums: a grid of cover tiles; each tile is an object with its own photo list
+// (hidden [data-gallery-album], links separated by spaces or lines). A click opens the album
+// in the lightbox with previous / next. The name shows on hover (always on narrow screens).
+.gallery--albums {
+  container-type: inline-size;
+  .gallery__albums-title { margin-bottom: 40px; text-align: center; }
+  .gallery__albums-title:empty { display: none; }
+  .gallery__albums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; }
+  .gallery__album { position: relative; aspect-ratio: 4 / 3; overflow: hidden; background: #000000; cursor: zoom-in; }
+  .gallery__album img { display: block; width: 100%; height: 100%; object-fit: cover; transition: opacity .3s; }
+  .gallery__album-name { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 16px; color: #ffffff; text-align: center; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  .gallery__album:hover img, .gallery__album:focus-visible img { opacity: .5; }
+  .gallery__album:hover .gallery__album-name, .gallery__album:focus-visible .gallery__album-name { opacity: 1; }
+  .gallery__album-photos { display: none; }
+  @container (max-width: 1500px) { .gallery__albums { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @container (max-width: 1200px) { .gallery__albums { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @container (max-width: 800px) {
+    .gallery__albums { grid-template-columns: minmax(0, 1fr); }
+    .gallery__album-name { inset: auto 0 0; min-height: 60px; padding: 12px; background: rgb(0 0 0 / 70%); opacity: 1; }
+  }
+}

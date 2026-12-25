@@ -1,5 +1,4 @@
 "use client";
-import { Select, SelectOption } from "@/components/ui/select";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
@@ -20,14 +19,14 @@ import { Button } from "@/components/ui/button";
 import { AdminPanel } from "@/components/admin/admin-panel";
 import { money, overdue, type CrmData, type Deal, type Stage } from "@/lib/builder/crm/shared";
 import { cn } from "@/lib/utils";
-import { CrmTabs, ErrorLine, card } from "./crm-ui";
+import { CrmTabs, ErrorLine, card, field } from "./crm-ui";
 import { DealForm } from "./deal-form";
 import { formatDate, personName, useCrm } from "./use-crm";
 
 const stageTone: Record<Stage["kind"], string> = {
-  open: "bg-neutral-100",
+  open: "bg-[#f5f5f5]",
   won: "bg-emerald-50",
-  lost: "bg-neutral-100/60",
+  lost: "bg-[#f5f5f5]",
 };
 
 // Kanban of the website's deals. Drag a card to another column (or between cards);
@@ -75,30 +74,32 @@ export function Pipeline() {
     <AdminPanel
       title="Deals"
       className="min-w-0"
-      toolbar={<div className="ml-auto flex flex-wrap items-center gap-2.5">{
+      toolbar={<>
+        <CrmTabs overdue={data?.tasks.filter((t) => overdue(t)).length ?? 0} />
+        <div className="ml-auto flex flex-wrap items-center gap-2.5">{
           <div className="flex flex-wrap items-center gap-2">
             {data && (
-              <span className="text-sm text-neutral-500">
-                Open deals: {money(openValue, data.settings.currency)}
+              <span className="text-base text-neutral-600">
+                Open: {money(openValue, data.settings.currency)}
               </span>
             )}
             {data && data.team.length > 1 && (
-              <Select aria-label="Owner" className="h-9 " value={String(owner)} onValueChange={(selectedValue) => setOwner(selectedValue)}>
-                <SelectOption value="">Everyone</SelectOption>
+              <select aria-label="Owner" className={cn(field, "w-40")} value={owner} onChange={(e) => setOwner(e.target.value)}>
+                <option value="">Everyone</option>
                 {data.team.map((m) => (
-                  <SelectOption key={m.id} value={String(m.id)}>
+                  <option key={m.id} value={m.id}>
                     {m.name}
-                  </SelectOption>
+                  </option>
                 ))}
-              </Select>
+              </select>
             )}
-            <Button disabled={!data?.contacts.length} onClick={() => setAdding("")}>
+            <Button className="h-11 px-5" disabled={!data?.contacts.length} onClick={() => setAdding("")}>
               <Plus /> New deal
             </Button>
           </div>
-        }</div>}
+        }</div>
+      </>}
     >
-      <CrmTabs overdue={data?.tasks.filter((t) => overdue(t)).length ?? 0} />
       <ErrorLine error={error} />
       {!data && !error && <p className="text-sm text-neutral-500">Loading deals…</p>}
       {data && !data.contacts.length && (
@@ -148,15 +149,15 @@ export function Pipeline() {
 function Column({ stage, count, total, onAdd, children }: { stage: Stage; count: number; total: string; onAdd: () => void; children: React.ReactNode }) {
   const { setNodeRef, isOver } = useDroppable({ id: `col:${stage.id}` });
   return (
-    <section ref={setNodeRef} className={cn("flex min-h-[320px] min-w-[200px] flex-1 basis-0 flex-col rounded-xl p-2 transition-shadow", stageTone[stage.kind], isOver && "shadow-[inset_0_0_0_2px_rgb(0_0_0/0.5)]")}>
+    <section ref={setNodeRef} className={cn("flex min-h-[320px] min-w-[200px] flex-1 basis-0 flex-col rounded-2xl p-2.5 transition-shadow", stageTone[stage.kind], isOver && "shadow-[inset_0_0_0_2px_rgb(0_0_0/0.5)]")}>
       <header className="flex items-center gap-2 px-2 pb-2 pt-1">
-        <h2 className="flex-1 truncate text-sm font-semibold">{stage.name}</h2>
-        <span className="text-xs text-neutral-500">{count}</span>
+        <h2 className="flex-1 truncate text-base font-semibold">{stage.name}</h2>
+        <span className="text-sm text-neutral-500">{count}</span>
         <button type="button" aria-label={`Add a deal to ${stage.name}`} onClick={onAdd} className="grid size-7 place-items-center rounded-md text-neutral-500 hover:bg-white hover:text-black">
           <Plus className="size-4" />
         </button>
       </header>
-      <p className="px-2 pb-2 text-xs text-neutral-500">{total}</p>
+      <p className="px-2 pb-2 text-sm text-neutral-500">{total}</p>
       <div className="flex flex-1 flex-col gap-2">{children}</div>
     </section>
   );
@@ -188,13 +189,13 @@ function DealBody({ deal, data, lifted }: { deal: Deal; data: CrmData; lifted?: 
   const contact = data.contacts.find((c) => c.id === deal.contactId);
   const late = deal.expectedDate && data.stages.find((s) => s.id === deal.stageId)?.kind === "open" && deal.expectedDate < new Date().toISOString().slice(0, 10);
   return (
-    <div className={cn("rounded-lg bg-white p-3 text-sm shadow-[0_1px_2px_rgb(0_0_0/0.06)] transition-colors hover:bg-neutral-50", lifted && "shadow-[0_10px_30px_rgb(0_0_0/0.15)]")}>
+    <div className={cn("rounded-xl bg-[#fff] p-3.5 text-base transition-colors hover:bg-[#fafafa]", lifted && "shadow-[0_10px_30px_rgb(0_0_0/0.15)]")}>
       <p className="font-medium leading-5">
         {deal.title}
         {deal.test && <span className="ml-1 text-[10px] font-normal text-amber-700">TEST</span>}
       </p>
-      <p className="mt-1 truncate text-xs text-neutral-500">{contact ? contact.name || contact.email || contact.phone : "No contact"}</p>
-      <div className="mt-2 flex items-center justify-between gap-2 text-xs">
+      <p className="mt-1 truncate text-sm text-neutral-500">{contact ? contact.name || contact.email || contact.phone : "No contact"}</p>
+      <div className="mt-2 flex items-center justify-between gap-2 text-sm">
         <span className="font-medium">{money(deal.value, deal.currency)}</span>
         <span className={cn("truncate", late ? "text-red-600" : "text-neutral-400")}>
           {deal.expectedDate ? formatDate(deal.expectedDate, "UTC") : deal.ownerId ? personName(data, deal.ownerId) : ""}

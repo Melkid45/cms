@@ -66,7 +66,7 @@ export async function aiComplete(input: {
     },
     body: JSON.stringify({
       model: input.model || aiModel(),
-      max_tokens: Math.min(input.maxTokens ?? 1500, 4000),
+      max_tokens: Math.min(input.maxTokens ?? 1500, 6000),
       temperature: 0.4,
       usage: { include: true },
       ...(input.json ? { response_format: { type: "json_object" } } : {}),
@@ -83,7 +83,7 @@ export async function aiComplete(input: {
         },
       ],
     }),
-    signal: AbortSignal.timeout(60000),
+    signal: AbortSignal.timeout(90000),
   });
   const data = (await response.json().catch(() => null)) as {
     choices?: { message?: { content?: string } }[];
@@ -91,8 +91,11 @@ export async function aiComplete(input: {
     model?: string;
   } | null;
   const text = data?.choices?.[0]?.message?.content?.trim();
-  if (!response.ok || !text)
+  if (!response.ok || !text) {
+    // The reason goes to the server log only (no key, no prompt).
+    console.error("AI", input.model || aiModel(), response.status, JSON.stringify((data as { error?: { message?: string } } | null)?.error?.message ?? "").slice(0, 200));
     throw new StoreError("The AI service did not answer.", 502);
+  }
   const cost = Number(data?.usage?.cost) || 0;
   await usageStore((usage) => {
     const entry = (usage.months[month()] ??= { cost: 0, calls: 0 });

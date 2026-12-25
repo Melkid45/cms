@@ -120,6 +120,8 @@ Variants -v20…-v29 (see each family README): header-v20 Shop (pills + icon lin
 - **Inbox.** Every enquiry can be marked **Spam** or **Test** (`flag`, PATCH `/api/builder/submissions`, same rights as marking read: owner and the site's client); Inbox hides flagged ones by default. **Delete** (single or selected, `DELETE /api/builder/submissions {ids}`) is super admin only. `X:\WORKS\VOVA\CRM\.run\delete-test-enquiries.mjs` lists test-like enquiries on all websites; `--apply` deletes them.
 - **Shop orders (no online payment).** Website pages with product cards (pricing-v20/v21), a product page (pricing-v22) or the configurator (pricing-v23) plus a published checkout page (pricing-v24) get a cart (`components/builder/cart-widgets.ts`): "Order" buttons add the chosen product/options to a per-website cart in the visitor's browser, every header shows a cart link with a count, and the checkout block lists the cart (quantity ±, remove), asks private/company, name, phone, e-mail, pickup/delivery (+ address) and sends `POST /api/shop/orders`. The server re-prices every line from the **published** section content (`lib/builder/shop.ts`: card title + price, product base price + choice deltas, configurator base + chosen option prices — the browser's totals are never trusted), checks the signed page token, honeypot and a per-visitor limit (5 orders / 10 min), stores the order in `shop-orders:{siteId}` (Postgres row or `.data/shop-orders-{site}.json`) with a running number from 1001, and e-mails it to the form recipient through the website's SMTP when configured. Confirmation and errors are in the page language.
 - **Dashboard → Shop orders** (`/dashboard/shop-orders`, API `/api/builder/shop-orders`): owner and the site's client see orders, change status (new → confirmed → shipped → done / cancelled, with history) and keep an internal note; designers get 403; deleting is super admin only. Not the same as **Orders** (Harbstone's own website orders).
+- **Delivery screen (2026-12-23, `/dashboard/shop-delivery`, `lib/builder/shop-delivery.ts`):** price, free-from amount, term, name and towns per zone, one save for the delivery pages (contact-v20) of all languages, draft and published. The block stays the only storage; a text whose number did not change is not rewritten. The outlines on the map come from the GeoJSON file and do not follow the town lists yet.
+- **Orders screen (2026-12-23, `components/admin/shop-orders.tsx`):** short list with tabs (new / in work / delivered / all) and search by number, name or phone; an order opens in place. Photo and main parts come from the catalogue (added to the answer by the API, not stored). Statuses: new, confirmed, ready, shipped, done, cancelled. Ready dates in the popup skip weekends and public holidays of Latvia (`lib/builder/lv-holidays.ts`).
 - **Delivery price.** With "Delivery" chosen, the checkout shows the zones of the website's delivery block (contact-v20, read from the published page by its classes, not field ids; `GET /api/shop/orders?site=&locale=`) and adds the zone price to the total — free when the zone price is not a number ("Free") or the products total reaches the zone's "free from …" figure, exactly like the calculator on the delivery page. The server recomputes it (`deliveryZones()` / `zonePrice()` in `lib/builder/shop.ts`) and stores `delivery.zone`, `delivery.price` and `total`. Without a delivery block the order has no delivery price.
 - **Display currency (2026-11-20, Zcena prototype).** On a shop website whose header has the static pill "EUR €" (header-v20), `mountCurrency()` in `cart-widgets.ts` turns it into a menu: EUR, USD, GBP, SEK, NOK, PLN, CHF with today's ECB rate and the note "approximate, ECB rate, you pay in euro" (page language). Rates: `api.frankfurter.dev/v1` (ECB; the old `api.frankfurter.app` answers with a redirect without CORS), cached in the browser 12 h, used offline up to 4 days, otherwise EUR only (other currencies disabled). The choice is remembered per website (`harbstone-fx:{siteId}`). Display only: price texts in the DOM stay in EUR (widgets, cart and server read them); the converted "≈ $1,320" (rounded to 10, like the prototype) is drawn over them with CSS (`.fx-shown::after`, `data-fx`). The checkout keeps every line in EUR and shows the converted total beside the EUR total. Not converted: header, account pop-ups, chat questions, `[data-no-fx]`.
 - **Buyer confirmation.** When the buyer gave an e-mail and the website's SMTP is configured, `confirmToBuyer()` sends a confirmation in the page language (order number, items, products, delivery, total, shop phone/e-mail); otherwise nothing is sent. The order shows "Confirmation to the buyer: sent / failed / not sent".
@@ -480,3 +482,112 @@ Local shop acceptance check (2026-11-26): the Northline Studio site was assemble
 For development only, Store return address accepts loopback HTTP origins such as `http://127.0.0.1:3000`. Use this shop's address, never an unrelated website. Local return works, but provider notifications require a reachable public HTTPS endpoint; use Check payment status during local testing. The merchant name shown by YooKassa comes from the connected merchant account, independently of the return address. Production settings continue to require HTTPS. The result page's strict-origin referrer policy keeps order tokens out of referrers while preserving the origin on payment forms; opaque/null origins are rejected.
 
 Demo desk stock photograph: https://images.unsplash.com/photo-1518455027359-f3f8164ba6bd (replace stock/demo content with the merchant's own product photography before release).
+## Simple page editor and builder (2026-12-23)
+
+- `/dashboard/pages/{slug}` is the simple view for everyone: the real page, click a text or photo and change it in the panel (`components/builder/client-page-editor.tsx`, fields in `client-block-editor.tsx`). `/dashboard/pages/{slug}/build` is the full builder (sections, blocks, SEO panel) for the owner and designers; a client who opens it gets the simple view. A page without sections opens in the builder.
+- SEO fix links (`#seo-*`, `#section-{id}`) and page translations point to `/build`.
+- Clients land on `client-dashboard.tsx`; their menu is `clientGroups` in `admin-shell.tsx`.
+
+## SEO Basic and SEO Pro (2026-12-23)
+
+- **Levels:** free = `/dashboard/seo/texts` (title and description of every page, API `/api/builder/seo/meta`, `seo/meta.ts`); `seo-basic` = paid once, search phrases + titles and descriptions; `seo-pack` (SEO Pro) = monthly, everything. `seoLevel()` in `seo/pack.ts`; one-time packages are listed in `PAID_ONCE`.
+- **Deep work (Pro only, `deepWork` in `seo/plan.ts`):** runs in the background after "Start the work" and after the move from Basic to Pro. Missing pages are written as drafts (`seo/new-pages.ts`: a copy of the best fitting page with new texts; numbers and promises that are not on the website become flags), weak addresses are changed with a permanent redirect (automatically only without a connected domain, else the team clicks), then the SEO assistant runs and its low-risk texts go live. Publishing a page adds a link to the last footer menu of its language.
+- **Product pages:** their public title and description come from the catalogue; `seo/product-seo.ts` keeps catalogue and page equal.
+- **Monthly check** after buying Pro starts only with `CMS_SEO_MONTHLY=1` (AI cost, the owner decides).
+- Screen `/dashboard/seo/plan`, API `/api/builder/seo/plan`, logic `lib/builder/seo/plan.ts`, document `seo-plan:{siteId}`. The analysis suggests search phrases per language; the client answers yes / no / comment (a comment gets a better phrase); "Start the work" rewrites title, description and keywords of the pages through the SEO assistant (undo there). Texts with facts that are not on the website wait for the team.
+- Model: `CMS_SEO_MODEL`, default `anthropic/claude-haiku-5.5`; it counts towards the AI budget. A client may analyse once a day.
+- After the answers `/dashboard/seo/plan` shows the progress (`seo/progress.ts`, `seo-progress.tsx`): done (texts that are on the website, before and after), in work (texts with the team, planned pages) and next. The date of the next check is shown only when the monthly run of the SEO assistant is on.
+- Not built: search volumes.
+
+### Search Console (2026-12-23)
+
+- Block "Your website in Google" in the SEO report (`seo-google.tsx`, API `/api/builder/seo/google`, logic `seo/google.ts`, document `seo-google:{siteId}`): shown, clicks and average place for 28 finished days against the 28 before, the agreed searches and the ten best ones. Read again at most every 12 hours; after a failure in 10 minutes.
+- One Google service account of ours, read only. Key: `GOOGLE_SEARCH_KEY_FILE` (path to the JSON, outside the repository) or `GOOGLE_SEARCH_KEY` (the JSON itself, for hosting without files). Without a key clients do not see the block. The Search Console API must be enabled in that Google Cloud project.
+- The owner of a property adds the account's email in Search Console → Settings → Users and permissions. A website with its own verified domain finds its property by itself (exact domain only); otherwise the super admin chooses it in the block. Only the super admin gets the list, it holds every client's property.
+- `GOOGLE_SEARCH_API_URL` replaces the API address in tests (`.run/crm/google-test.mjs`).
+
+## Packages (2026-12-23)
+
+- SEO Pro (`seo-pack`) and Autoposting (`autopost`): `lib/builder/packs-shared.ts`, `packs.ts`, API `/api/builder/packs` (POST buy, PATCH owner: activate / stop / credit, PUT prices). Client screen `/dashboard/plans`; owner: Billing → Packages. Default prices are examples and are marked as such until the owner saves prices.
+- Two setups with their own price: `self` (the client) and `full` (our team; in SEO Pro the client then only watches).
+- Prepaid from the wallet: buying takes the setup fee and the first month at once (402 when there is not enough). `syncPacks` in `billing.ts` takes the next month when the paid one ends, pauses the package without money and resumes it on a top-up. The website itself is never affected.
+- Without Autoposting a client cannot schedule or publish through a network (402); posting by hand stays free.
+- Clients buy step by step (`flow.tsx`, `buy-pack.tsx`, `seo-plan.tsx`): one question per screen, a progress bar with step names. SEO: free check (`seo/website-check.ts`) → who does it → payment → a table of phrases with Yes / No, a tab per language → done.
+- `finance-card.tsx`: the Harbstone Finance offer on the client's Overview and Plans.
+
+## Wallet (2026-12-23)
+
+- One wallet per company: `Store.wallets` in `billing.ts` (list of entries, the balance is their sum). Client screen `/dashboard/wallet`, balance in the menu; API `/api/builder/wallet`.
+- Top-up: €5–2,000. No card payments yet: it creates an invoice of kind `topup`; the owner marks it as paid in Billing and the money appears. The owner can also add or take money in Billing → Packages.
+- AI photos (`GAT_KEY_<SITE>`) keep a separate balance in Harbstone AI. Its top-up opens the card page of that service when it reports `cardPayments: true`, otherwise an invoice with `target: "ai"` (add the amount in Harbstone AI by hand).
+
+## Autoposting plan (2026-12-23)
+
+- Screen `/dashboard/social/auto` (`social/autopilot.tsx`), API `/api/builder/social/auto`, logic `lib/builder/social/auto.ts`, document `social-plan:{siteId}`. Wishes (topics, how often, time, language) → up to 12 posts from products, works and pages with a photo → yes / no / own text → scheduled social posts → a report: went out, comes next.
+- Texts: AI with the facts of the source only; a text with an unknown number is replaced by the plain template. A client may prepare posts 3 times a day. Links only when the website has its own domain.
+- Nothing goes out without a connected network and the `/api/cron/social` schedule. Posts missed by more than a day are not sent later; missing image sizes are rendered by the job.
+
+## Zernio: connecting and posting (2026-12-23)
+
+- We use API v1. Zernio gives it fixes until 7 March 2027; after that it keeps working without updates (their migration page, read 2026-12-23). The same key works on v2 (`https://api.zernio.com/v2`), but requests and answers differ, so moving means rewriting `zernio.ts`.
+- Links in posts lead only to the website's own verified domain (`sourceOptions` in `social/sources.ts`); without one a post has no link, so the admin address never gets into a public post.
+- `social/zernio.ts`, on when `ZERNIO_API_KEY` is set (then our own Meta / TikTok apps are not used). `SOCIAL_PUBLIC_URL` = https address of the admin (falls back to `NEXT_PUBLIC_SITE_URL`); the networks take the photos from it. `ZERNIO_API_URL` only for tests.
+- One Zernio profile per website, one account per network, kept in `social-accounts:{siteId}`. Clients connect only with the Autoposting package: accounts cost money from the third one of the whole installation. Stopping the package does not disconnect them: Settings → Social accounts → Disconnect.
+- Sending uses `publishNow` at the moment our own schedule runs, so `/api/cron/social` must be called every 15 minutes.
+
+## Simple posts (2026-12-23)
+
+- `social/composer.tsx`: photo or product → ready text → "Publish" / "Later". Everybody starts here; the team opens the full editor with "Full editor". One text is saved as the caption of every network, Facebook also gets the tracked link; images are rendered on publishing.
+- `social/connections.tsx`: network logos, in colour when connected. A client may connect the networks of their own website (`oauth/<provider>?back=posts` returns to the posts).
+
+## Delivery ways (Delivery, 2026-12-23)
+
+Delivery of any shop as one list: pickup, parcel lockers (Omniva, DPD), courier or post; each way has a "where" (countries, the rest of the world, a list of towns, a distance from the shop), a price, "free from" and a term. A website whose delivery block has zones (contact-v20, Zcena) keeps the zones screen (`shop-delivery.ts`); every other shop gets this list.
+
+- **Code:** `lib/builder/delivery-ways.ts` (types, countries, `waysFor()`, texts in lv/ru/en/de; shared by browser and server), `delivery-plan.ts` (document `delivery:{siteId}`, saving with a stamp, `chooseWay()` checks and prices an order), `lockers.ts` (public lists of the carriers, kept in `lockers:{carrier}`, refreshed daily, the old list stays when the carrier does not answer), `components/admin/delivery-ways.tsx`, `components/builder/delivery-picker.ts` (used by the cart checkout and the instant popup).
+- **API:** `GET/PUT /api/builder/delivery-plan` (super admin, client), public `GET /api/shop/delivery` (countries, ways for an address, lockers). `POST /api/shop/orders` takes `delivery.way`, `country`, `locker` and decides the price itself.
+- **Rule:** among couriers the closest rule wins: distance, then towns, then the country, then the rest of the world. Distance needs coordinates, so it works for addresses in Latvia (address register, `addressPoint()`).
+- **Not yet:** creating shipments and labels at Omniva/DPD (needs the shop's contract and keys), weight and size, taxes and customs outside the EU.
+
+## Catalogue screens (2026-12-23)
+
+The list opens a product in place (`catalog/product-row.tsx`); a fact changed there is replaced everywhere the product repeats it (`products/facts.ts`). The product's page is `catalog/product-form.tsx`; shared fields and photo tiles are in `catalog/fields.tsx`.
+
+## Website chat (2026-12-23)
+
+Off by default, switched on per website in **Messages → Chat** (`/dashboard/chat`; owner and the website's client, no designers). Code: `lib/builder/chat.ts` (document `chat:{siteId}`), `chat-shared.ts` (types, widget texts EN/LV/RU/DE), widget `components/builder/site-chat.tsx` (rendered by the public page only), API `/api/chat` (visitor) and `/api/builder/chat` (team).
+
+- **Languages:** the team chooses the language it reads and writes in. Each message is translated by the cheap AI model (`aiComplete`, same monthly cap; at most 300 translations a day per website). Without a translation the original is shown.
+- **Visitor:** no account; the browser keeps a random key of its own conversation, the server only its hash. At most 20 messages in 10 minutes per address.
+- **Telegram:** uses the bot from CRM settings. Each visitor message goes to the connected chat; a Telegram *reply* to it is translated and appears on the website. Answers are read with `getUpdates` while the chat is open on either side, and by `/api/cron/social`. Only the connected chat can answer.
+- **Not yet:** phone app with notifications, e-mail to a visitor who left.
+
+## Client screens (2026-12-23)
+
+- Menu (`clientGroups` in `admin-shell.tsx`): three headings, "Main", "Promotion" and "Settings", one open at a time.
+- Social posts without the Autoposting package show only `social/autopost-intro.tsx` (what it is, an animation, one button). Tabs, posts and Connect come with the package.
+- Photo galleries in the client editor are tiles that are dragged (`sortable-rows.tsx`); the order is per page, so per language.
+
+## One size of controls in the admin
+
+- `globals.css` (`.admin-soft-lines`): buttons, fields and selects are 44 px high with 12 px corners; `size="sm"` buttons inside rows and cards 36 px. The page and layout builders of designers stay compact.
+- One of several = `Segmented` (`admin-panel.tsx`), never black chips; `onGrey` on a grey panel or the page background. Search of a list = `SearchField`, square buttons = `iconButton`. Rare actions go into the "..." menu.
+- Customers: a row opens in place (`ContactBody` in `crm/contact-card.tsx`), the same body is the page `/dashboard/crm/<id>`.
+- The AI photo widget is an outside web component: `catalog/ai-photos-style.ts` puts our look into its shadow root.
+
+### AI content and parts on every page (2026-12-24)
+
+- **What fits the place** (`lib/builder/gat/fit.ts`, `GET /api/builder/gat?view=fit&place=product|page`): only image actions of the photo service, then the cheap AI picks and names the fitting ones. The answer is cached in `gat-fit:{siteId}` until the actions or the place change; without AI the own titles of the service are used. Nothing is set up per client.
+- **Window** (`AiPhotoDialog`): only the form of the fitting action, no history, 3D or video. In the page editor every photo field has "Make with AI" (own snapshot in, professional photo out); the job keeps `page:<slug>` as its product id.
+- **Dashboard → AI content** (`/dashboard/photos`): everything generated and paid for (last 50), what it was made for, price, download, make it the main photo, photo style. Shown only for websites with `GAT_KEY_<SITE>`.
+- **Settings → On every page** (`lib/builder/shared-blocks.ts`, `POST /api/builder/shared`): blocks with identical content on at least 90% of the pages of a language (3 pages or more) are hidden in the client's page editor and changed here for all pages, draft and published at once.
+- **Size of a save:** `saveProject` sends pages without `history` and `published` (the server keeps its own). The proxy limit is 32 MB (`next.config.ts`), before it a longer body was cut and gave "Invalid request data".
+
+## Own server (2026-12-24)
+
+- The CMS also runs without Vercel: `next build` + `next start --hostname localhost --port 3001` behind a web server that ends HTTPS and sets `X-Forwarded-Proto`, `X-Forwarded-Host` and `X-Forwarded-For` (Caddy does this by itself). **Use `localhost`, not `127.0.0.1`:** with the IP Next treats the rewrite of a custom domain (`src/proxy.ts`) as an external address and answers 500.
+- Data are files in `CMS_DATA_DIRECTORY` (no Postgres or Blob needed). `admin/` and `frontend/` must lie side by side: the admin build reads the block styles of `frontend/src`.
+- Environment besides the usual keys: `NEXT_PUBLIC_SITE_URL` and `CMS_HOSTS` = the admin address, `HOSTING_A_RECORD` = server IP, `HOSTING_CNAME_TARGET` = the main domain, `SOCIAL_PUBLIC_URL` = the admin address. `CMS_AUTH_SECRET` must stay the same when data move: it encrypts stored access keys.
+- `/api/cron/*` must be called by the system's own schedule with `Authorization: Bearer CRON_SECRET` (social every 15 min, crm 10 min, domains 5 min, approvals hourly, backups and billing daily, analytics-report on Mondays, seo-assistant on the 1st). Only one installation with the same data may run `social`, otherwise posts go out twice.
+- `harbstone.app` = the website `harbstone` as a custom domain. A custom domain shows only its own website, so the web server sends `/login`, `/order` and `/site/<other>` to `admin.harbstone.app`.
+- Not done yet: automatic certificates for client domains (on-demand TLS with a check address), and the nameserver mode of the Domain screen still names Vercel's servers (`HOSTING_NAMESERVERS`).

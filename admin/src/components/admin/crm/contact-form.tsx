@@ -39,7 +39,7 @@ export function ContactForm({
   const set = (key: keyof typeof value) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setValue((v) => ({ ...v, [key]: e.target.value }));
   return (
-    <Dialog title={contact ? "Edit contact" : "New contact"} onClose={onClose}>
+    <Dialog title={contact ? "Edit customer" : "New customer"} onClose={onClose}>
       <form
         className="grid gap-3 sm:grid-cols-2"
         onSubmit={async (e) => {
@@ -99,7 +99,7 @@ export function ContactForm({
             Cancel
           </Button>
           <Button type="submit" disabled={busy || (!value.name.trim() && !value.email.trim() && !value.phone.trim())}>
-            {contact ? "Save" : "Add contact"}
+            {contact ? "Save" : "Add"}
           </Button>
         </div>
       </form>

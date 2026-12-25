@@ -10,6 +10,8 @@ export type NotificationKind =
   | "order-message"
   | "invoice-overdue"
   | "site-suspended"
+  | "seo-plan"
+  | "pack-request"
   // CRM events of one website (enquiry, shop order, task due): see siteId.
   | "crm-enquiry"
   | "crm-order"

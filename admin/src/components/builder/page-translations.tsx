@@ -89,7 +89,7 @@ export function PageTranslations({
     if (
       await commit([...withGroup(group, [page.id]), copy], group)
     )
-      router.push(`/dashboard/pages/${slug}`);
+      router.push(`/dashboard/pages/${slug}/build`);
   }
   return (
     <Card>
@@ -139,7 +139,7 @@ export function PageTranslations({
                     </p>
                     {translation ? (
                       <Link
-                        href={`/dashboard/pages/${translation.slug}`}
+                        href={`/dashboard/pages/${translation.slug}/build`}
                         className="block text-sm underline underline-offset-4"
                       >
                         {translation.title}

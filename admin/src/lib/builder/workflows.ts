@@ -71,7 +71,14 @@ export function preparePages(
       autosave &&
       history[0]?.kind === "Draft saved" &&
       Date.now() - Date.parse(history[0].updatedAt) < 5 * 60000;
-    if (old && (changed || publishing) && !coalesced) {
+    // Publishing the same page again does not store the same version again: exact copies were
+    // two thirds of Zcena's 36 MB history, and every save rewrites it.
+    const known =
+      !!history[0] &&
+      !!old &&
+      page.deletedAt === old.deletedAt &&
+      samePageContent(old, history[0]);
+    if (old && (changed || publishing) && !coalesced && !known) {
       const kind: PageVersion["kind"] =
         page.deletedAt && !old.deletedAt
           ? "Moved to trash"

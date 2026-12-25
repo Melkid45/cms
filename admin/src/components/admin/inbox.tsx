@@ -1,16 +1,14 @@
 "use client";
-import { Select, SelectOption } from "@/components/ui/select";
 import { withSite } from "@/lib/builder/site-client";
 import { useEffect, useState } from "react";
 import { Mail, Check, RefreshCw, Trash2 } from "lucide-react";
 import Link from "next/link";
 import type { Submission } from "@/lib/builder/submissions";
-import { AdminPanel } from "@/components/admin/admin-panel";
+import { MessageTabs } from "./chat";
+import { AdminPanel, SearchField, Segmented } from "@/components/admin/admin-panel";
 import { Button } from "@/components/ui/button";
 import { useAccess } from "@/components/admin/access-context";
 import { useProject } from "@/lib/builder/client";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 export default function Submissions({
   overview = false,
@@ -107,11 +105,7 @@ export default function Submissions({
       setError("");
     } catch (error) {
       setError(
-        error instanceof TypeError
-          ? "Could not load enquiries. Try Refresh."
-          : error instanceof Error
-            ? error.message
-            : "Could not load enquiries.",
+        error instanceof Error ? error.message : "Could not load messages.",
       );
     } finally {
       setLoaded(true);
@@ -126,12 +120,7 @@ export default function Submissions({
         if (active) setItems(data);
       })
       .catch((error) => {
-        if (active)
-          setError(
-            error instanceof TypeError
-              ? "Could not load enquiries. Try Refresh."
-              : error.message,
-          );
+        if (active) setError(error.message);
       })
       .finally(() => {
         if (active) setLoaded(true);
@@ -143,54 +132,23 @@ export default function Submissions({
   return (
     <AdminPanel
       title={overview ? "Your enquiries" : "Inbox"}
-      toolbar={
-        <div className="ml-auto flex flex-wrap items-center gap-2.5">
-          {
-            <div className="flex gap-2">
-              <Button variant="outline" onClick={load}>
-                <RefreshCw />
-                Refresh
-              </Button>
-              {isOwner && (
-                <Button
-                  nativeButton={false}
-                  render={<Link href="/dashboard/settings/client#email" />}
-                >
-                  Form settings
-                </Button>
-              )}
-            </div>
-          }
-        </div>
-      }
-    >
-      <div className="mb-5 flex flex-wrap items-center gap-2">
-        <Input
-          aria-label="Search enquiries"
-          placeholder="Search names, messages or notes"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          className="max-w-sm"
+      toolbar={<>
+        <MessageTabs active="forms" />
+        <Segmented
+          className="max-sm:w-full"
+          active={unread ? "unread" : "all"}
+          onSelect={(id) => setUnread(id === "unread")}
+          items={[
+            ["all", <>All <span className="ml-1.5 font-normal text-neutral-500">{items.length}</span></>],
+            ["unread", <>Unread <span className="ml-1.5 font-normal text-neutral-500">{items.filter((i) => !i.read).length}</span></>],
+          ]}
         />
-        <Button
-          aria-pressed={!unread}
-          variant={unread ? "ghost" : "secondary"}
-          onClick={() => setUnread(false)}
-        >
-          All messages ({items.length})
-        </Button>
-        <Button
-          aria-pressed={unread}
-          variant={unread ? "secondary" : "ghost"}
-          onClick={() => setUnread(true)}
-        >
-          Unread ({items.filter((i) => !i.read).length})
-        </Button>
+        <SearchField label="Search messages" placeholder="Name or text" value={query} onChange={setQuery} />
         <label className="flex items-center gap-2 px-2 text-sm">
-          <Checkbox
-            aria-label="Hide spam and tests"
+          <input
+            type="checkbox"
             checked={hideFlagged}
-            onCheckedChange={setHideFlagged}
+            onChange={(e) => setHideFlagged(e.target.checked)}
           />
           Hide spam and tests ({items.filter((i) => i.flag).length})
         </label>
@@ -204,7 +162,23 @@ export default function Submissions({
             Delete selected ({selected.length})
           </Button>
         )}
-      </div>
+        <div className="ml-auto flex flex-wrap items-center gap-2.5">{
+          <div className="flex gap-2">
+            <Button variant="outline" size="icon" aria-label="Refresh" title="Refresh" onClick={load}>
+              <RefreshCw />
+            </Button>
+            {isOwner && (
+              <Button
+                nativeButton={false}
+                render={<Link href="/dashboard/settings/forms" />}
+              >
+                Form settings
+              </Button>
+            )}
+          </div>
+        }</div>
+      </>}
+    >
       {error && (
         <p role="alert" className="mb-4 text-red-600">
           {error}
@@ -259,21 +233,21 @@ export default function Submissions({
                 <Check />
                 {item.read ? "Read" : "Mark as read"}
               </Button>
-              <Select
+              <select
                 aria-label="Mark as spam or test"
-                className="h-9 "
-                value={String(item.flag || "")}
+                className="h-8 rounded-md border bg-white px-2 text-xs"
+                value={item.flag || ""}
                 disabled={!!saving}
-                onValueChange={(selectedValue) =>
+                onChange={(e) =>
                   void update(item, {
-                    flag: (selectedValue || null) as Submission["flag"],
+                    flag: (e.target.value || null) as Submission["flag"],
                   })
                 }
               >
-                <SelectOption value="">Real enquiry</SelectOption>
-                <SelectOption value="spam">Spam</SelectOption>
-                <SelectOption value="test">Test</SelectOption>
-              </Select>
+                <option value="">Real enquiry</option>
+                <option value="spam">Spam</option>
+                <option value="test">Test</option>
+              </select>
               {isOwner && (
                 <Button
                   size="icon-sm"
@@ -338,25 +312,15 @@ export default function Submissions({
             </div>
           </article>
         ))}
-        {loaded && !error && !items.length && (
+        {loaded && !items.length && (
           <div className="rounded-xl border bg-white p-12 text-center text-sm text-neutral-500">
             Your website enquiries will appear here.
           </div>
         )}
-        {loaded && !error && items.length > 0 && !filtered.length && (
-          <div className="space-y-3 rounded-xl bg-white p-8 text-center text-sm text-neutral-500">
-            <p>No enquiries match your filters.</p>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setQuery("");
-                setUnread(false);
-                setHideFlagged(false);
-              }}
-            >
-              Reset filters
-            </Button>
-          </div>
+        {loaded && items.length > 0 && !filtered.length && (
+          <p className="rounded-xl border bg-white p-8 text-center text-sm text-neutral-500">
+            No enquiries match your filters.
+          </p>
         )}
         {!loaded && <p>Loading messages…</p>}
       </div>

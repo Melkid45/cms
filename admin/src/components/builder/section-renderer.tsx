@@ -1,7 +1,7 @@
 import { contactIcons, defaultContactIcon } from "./contact-icons";
 import { headerContactHref } from "@/lib/builder/header-contacts";
 /* eslint-disable @next/next/no-img-element */
-import { createElement, Fragment } from "react";
+import { cloneElement, createElement, Fragment, isValidElement } from "react";
 import { definition, safeUrl } from "@/lib/builder/catalog";
 import { collectionItems } from "@/lib/builder/collections";
 import {
@@ -32,6 +32,17 @@ import {
 import { availableQty } from "@/lib/builder/products/shared";
 import { ProductVariations } from "./product-variations";
 import { SchemaForm } from "./schema-form";
+// A card of any block can carry a photo album (values.album: links separated by spaces or lines);
+// its photo and links to #album open the album in the lightbox (site-runtime.tsx).
+// In the editor (itemId) every card also says which card it is.
+function withAlbum(node: React.ReactNode, album?: string, itemId?: string) {
+  return (album || itemId) && isValidElement<Record<string, unknown>>(node)
+    ? cloneElement(node, {
+        ...(album ? { "data-album": album } : {}),
+        ...(itemId ? { "data-item-id": itemId } : {}),
+      })
+    : node;
+}
 const camel = (key: string) =>
   key.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
 const names: Record<string, string> = {
@@ -245,12 +256,16 @@ export function SectionRenderer({
             const template = group.items[item.template];
             return template ? (
               <Fragment key={item.id}>
-                {render(
-                  template.node,
-                  0,
-                  { ...section.values, ...item.values },
-                  `-${item.id}`,
-                  item.actions || section.actions || {},
+                {withAlbum(
+                  render(
+                    template.node,
+                    0,
+                    { ...section.values, ...item.values },
+                    `-${item.id}`,
+                    item.actions || section.actions || {},
+                  ),
+                  item.values.album,
+                  selectLabel ? item.id : undefined,
                 )}
               </Fragment>
             ) : null;
@@ -275,7 +290,10 @@ export function SectionRenderer({
       if (layoutRoot) props["data-style-layout"] = layoutPart;
     }
     if (node.tag === "section") {
+      // Blocks without an id of their own (the form family) can still be linked to: #<section id>.
+      if (!node.attrs?.id) props.id = section.id;
       if (section.tone) props["data-tone"] = section.tone;
+      if (section.values.album) props["data-album"] = section.values.album;
       if (selectLabel) {
         props.tabIndex = 0;
         props.role = "button";
