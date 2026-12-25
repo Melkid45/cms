@@ -107,6 +107,7 @@ function firstHeading(nodes: TemplateNode[]): TemplateNode | undefined {
 export function SectionRenderer({
   section,
   project,
+  layoutPart,
   first = false,
   lead = false,
   selectLabel,
@@ -118,6 +119,7 @@ export function SectionRenderer({
 }: {
   section: Section;
   project: Project;
+  layoutPart?: "header" | "footer";
   first?: boolean;
   // The page's first section (above the fold): its images load eagerly too.
   lead?: boolean;
@@ -266,8 +268,13 @@ export function SectionRenderer({
     if (!node.tag || ["script", "style", "link"].includes(node.tag))
       return null;
     const props: Record<string, unknown> = { key: index };
-    if (node.tag === "section") {
+    const layoutRoot = layoutPart && (node.tag === layoutPart || "data-menu-panel" in (node.attrs ?? {}));
+    if (layoutRoot || node.tag === "section") {
       props["data-section-id"] = section.id;
+      props["data-style-variant"] = section.variant;
+      if (layoutRoot) props["data-style-layout"] = layoutPart;
+    }
+    if (node.tag === "section") {
       if (section.tone) props["data-tone"] = section.tone;
       if (selectLabel) {
         props.tabIndex = 0;

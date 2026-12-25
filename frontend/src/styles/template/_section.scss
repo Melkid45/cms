@@ -1,20 +1,89 @@
 // Shared section rhythm for every family in the template library.
-.section-stack { display: flex; flex-direction: column; gap: var(--section-space); }
+
+.section-stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--section-space);
+}
+
 .section-stack > .section,
-.section-stack > .hero { padding-block: 0; }
-.section-preview { --header-height: 0px; }
-.section__content { display: flex; flex-direction: column; align-items: flex-start; gap: 24px; }
-.section__description { color: var(--color-muted); max-width: 640px; }
+.section-stack > .hero {
+    padding-block: 0;
+}
+
+.section-preview {
+    --header-height: 0px;
+}
+
+.section__content {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--content-gap);
+}
+
+.section__description {
+    color: var(--color-muted);
+    max-width: var(--description-width);
+}
 
 // Shared section composition primitives, used by the new local explorations.
-.section__header { display: flex; justify-content: space-between; align-items: end; gap: var(--layout-gap); margin-bottom: clamp(32px, 3.4vw, 56px); }
-.section__header > .button, .section__header > .text-link { flex-shrink: 0; }
-.section__header--center { flex-direction: column; align-items: center; gap: 24px; text-align: center; }
-.section__aside { max-width: 480px; }
-.section__support { display: flex; flex-direction: column; align-items: start; gap: 24px; }
-.section__media { position: relative; min-width: 0; overflow: hidden; border-radius: var(--radius); aspect-ratio: 4 / 3; }
-.section__media > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+.section__header {
+    display: flex;
+    justify-content: space-between;
+    align-items: end;
+    gap: var(--layout-gap);
+    margin-bottom: clamp(32px, 3.4vw, 56px);
+}
+
+.section__header > .button,
+.section__header > .text-link {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.section__header--center {
+    flex-direction: column;
+    align-items: center;
+    gap: var(--content-gap);
+    text-align: center;
+}
+
+.section__aside {
+    max-width: 480px;
+}
+
+.section__support {
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+    gap: var(--content-gap);
+}
+
+.section__media {
+    position: relative;
+    min-width: 0;
+    overflow: hidden;
+    border-radius: var(--radius);
+    aspect-ratio: 4 / 3;
+}
+
+.section__media > img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
 @media (max-width: 767px) {
-  .section__header { flex-direction: column; align-items: start; gap: 24px; }
-  .section__header--center { align-items: center; }
+    .section__header {
+        flex-direction: column;
+        align-items: start;
+        gap: var(--content-gap);
+    }
+    .section__header--center {
+        align-items: center;
+    }
 }

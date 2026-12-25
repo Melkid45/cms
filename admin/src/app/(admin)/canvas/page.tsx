@@ -48,13 +48,17 @@ export default function Canvas() {
       hovered?.setAttribute("data-style-hover", "");
     };
     const select = (event: MouseEvent) => {
-      const element = target(event);
+      const clicked = target(event);
+      const element = clicked?.closest("[data-menu-toggle]") ?? clicked;
       const id = element
         ?.closest("[data-section-id]")
         ?.getAttribute("data-section-id");
       if (!element || !id) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
+      // The menu must open so its links can be inspected.
+      if (!element.hasAttribute("data-menu-toggle")) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
       const path: number[] = [];
       for (let node = element; node.parentElement; node = node.parentElement) {
         path.unshift(Array.from(node.parentElement.children).indexOf(node));
@@ -80,11 +84,11 @@ export default function Canvas() {
   return (
     <>
       {inspectStyles && (
-        <style>{`[data-style-hover] { outline: 2px solid #2563eb !important; outline-offset: -2px; cursor: crosshair !important; }`}</style>
+        <style>{`[data-style-selected], [data-style-hover] { outline: 2px solid #2563eb !important; outline-offset: -2px; cursor: crosshair !important; }`}</style>
       )}
       {data ? (
         <SiteCanvas
-          key={JSON.stringify(data)}
+          key={JSON.stringify({ ...data, inspectStyles: undefined })}
           {...data}
           onSelectSection={
             data.editing

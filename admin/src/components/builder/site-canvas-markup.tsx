@@ -4,6 +4,7 @@ import type { Project, Section } from "@/lib/builder/types";
 import { fontPairVars, websiteFontVars } from "@/lib/builder/font-pairs";
 import { buttonAttrs, styleVars } from "@/lib/builder/style-presets";
 import { localizedLayoutValues } from "@/lib/builder/i18n";
+import { blockStyles } from "@/lib/builder/block-styles";
 import { connectedContent } from "@/lib/builder/inline-content";
 import { ContentDialogs } from "./content-dialogs";
 // Website markup without client code: rendered on the server for public pages
@@ -107,6 +108,7 @@ export function SiteCanvasMarkup({
   // Forms that live in sections and services opened from collection items become website
   // forms/services; their buttons get actions (lib/builder/inline-content.ts).
   const { project, sections } = connectedContent(sourceProject, sourceSections);
+  const scopedCss = blockStyles(project, sections, layout);
   const forms = project.formDefinitions || [];
   const services = (project.services || []).filter(
     (s) => s.status === "Published",
@@ -126,9 +128,11 @@ export function SiteCanvasMarkup({
         // Validated on save (no tags, imports or external URLs); written by the design team only.
         <style>{project.customCss}</style>
       ) : null}
+      <style data-block-styles>{scopedCss}</style>
       {layout && (
         <div className="builder-header-slot">
           <SectionRenderer
+            layoutPart="header"
             section={{
               ...project.layout.header,
               values: localizedLayoutValues(project, "header", locale),
@@ -166,6 +170,7 @@ export function SiteCanvasMarkup({
       </main>
       {layout && (
         <SectionRenderer
+          layoutPart="footer"
           section={{
             ...project.layout.footer,
             values: localizedLayoutValues(project, "footer", locale),

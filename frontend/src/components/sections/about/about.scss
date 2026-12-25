@@ -1,110 +1,391 @@
-.about {
-  &--manifesto {
-    h2 { max-width: 1280px; }
-    .about__facts { padding-top: 0; border-top: 0; }
-    .about__fact { padding-left: 20px; border-left: 2px solid var(--color-accent); }
-    .about__fact:first-child { padding-left: 0; border-left: 0; }
-  }
-  &__manifesto-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--layout-gap); align-items: start; margin-top: 64px; }
-  &__panorama-heading { display: flex; justify-content: space-between; align-items: end; gap: 32px; margin-bottom: 40px; }
-  &__panorama-heading .button { flex-shrink: 0; }
-  &__panorama-image { height: clamp(320px, 34vw, 560px); overflow: hidden; border-radius: var(--radius); }
-  &__panorama-story { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--layout-gap); margin-top: 40px; }
-  &__layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--layout-gap); align-items: center; }
-  &__content { width: 100%; max-width: 720px; margin-inline: auto; }
-  &__media { position: relative; margin: 0; overflow: hidden; border-radius: var(--radius); }
-  &__image { width: 100%; height: 100%; object-fit: cover; }
-  &__quote { margin: 0; display: flex; flex-direction: column; gap: 28px; }
-  &__quote > blockquote { margin: 0; }
-  &__author { display: flex; flex-direction: column; gap: 4px; }
-  &__facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin: 0; padding-top: 32px; border-top: 1px solid var(--color-border); }
-  &__fact { display: flex; flex-direction: column; gap: 12px; }
-  &__fact dd { margin: 0; color: var(--color-muted); }
-  &__intro { display: grid; grid-template-columns: 1fr 2fr; gap: var(--layout-gap); margin-bottom: 48px; }
-  &__story { display: flex; flex-direction: column; gap: 24px; max-width: 640px; }
+.about--manifesto h2 {
+    max-width: 1280px;
+}
 
-  // Large media + a quiet quote card, inspired by Alture's about composition.
-  &--quote {
-    .about__media { height: clamp(560px, 47vw, 820px); display: flex; align-items: center; justify-content: center; padding: 40px; }
-    .about__image { position: absolute; inset: 0; }
-    .about__quote { position: relative; background: #252720ed; color: white; border-radius: var(--radius); padding: clamp(24px, 3vw, 48px); max-width: 560px; }
-    .about__author { color: #dce0d4; }
-    .about__content { padding-inline: clamp(0px, 2vw, 32px); }
-  }
-  // An editorial statement with a wide image and a compact evidence column.
-  &--editorial {
-    .about__intro { grid-template-columns: 1fr; }
-    .about__layout { grid-template-columns: 1.35fr 1fr; align-items: stretch; }
-    .about__media { min-height: 460px; }
-    .about__image { position: absolute; inset: 0; }
-    .about__story { justify-content: space-between; padding-block: 8px; gap: 48px; }
-  }
-  // Text-led introduction with an offset pair of photographs.
-  &--paired {
-    .about__media { display: grid; grid-template-columns: 1fr 1fr; align-items: end; gap: 20px; height: 640px; border-radius: 0; }
-    .about__image { min-height: 0; border-radius: var(--radius); }
-    .about__image:last-child { height: 74%; }
-    .about__facts { width: 100%; margin-top: 16px; }
-  }
-  // One shared surface, balanced image and a personal point of view.
-  &--panel {
-    .about__panel { border-radius: var(--radius); background: var(--color-surface); padding: clamp(24px, 4vw, 64px); }
-    .about__media { min-height: 620px; align-self: stretch; }
-    .about__image { position: absolute; inset: 0; }
-    .about__quote { border-top: 1px solid var(--color-border); padding-top: 28px; margin-top: 8px; }
-  }
-  // A broad introduction followed by a photo and an unframed company story.
-  &--story {
-    .about__intro { max-width: 960px; }
-    .about__story { align-self: end; padding-block: 32px; }
-    .about__intro { grid-template-columns: 1fr; }
-    .about__layout { grid-template-columns: 1.2fr 1fr; align-items: stretch; }
-    .about__media { min-height: 480px; }
-    .about__image { position: absolute; inset: 0; }
-    .about__story { justify-content: center; margin-inline: auto; }
-  }
+.about--manifesto .about__facts {
+    padding-top: 0;
+    border-top: 0;
 }
+
+.about--manifesto .about__fact {
+    padding-left: 20px;
+    border-left: 2px solid var(--color-accent);
+}
+
+.about--manifesto .about__fact:first-child {
+    padding-left: 0;
+    border-left: 0;
+}
+
+.about__manifesto-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--layout-gap);
+    align-items: start;
+    margin-top: 64px;
+}
+
+.about__panorama-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: end;
+    gap: 32px;
+    margin-bottom: 40px;
+}
+
+.about__panorama-heading .button {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.about__panorama-image {
+    height: clamp(320px, 34vw, 560px);
+    overflow: hidden;
+    border-radius: var(--radius);
+}
+
+.about__panorama-story {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--layout-gap);
+    margin-top: 40px;
+}
+
+.about__layout {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--layout-gap);
+    align-items: center;
+}
+
+.about__content {
+    width: 100%;
+    max-width: 720px;
+    margin-inline: auto;
+}
+
+.about__media {
+    position: relative;
+    margin: 0;
+    overflow: hidden;
+    border-radius: var(--radius);
+}
+
+.about__image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.about__quote {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+}
+
+.about__quote > blockquote {
+    margin: 0;
+}
+
+.about__author {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.about__facts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px;
+    margin: 0;
+    padding-top: 32px;
+    border-top: 1px solid var(--color-border);
+}
+
+.about__fact {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.about__fact dd {
+    margin: 0;
+    color: var(--color-muted);
+}
+
+.about__intro {
+    display: grid;
+    grid-template-columns: 1fr 2fr;
+    gap: var(--layout-gap);
+    margin-bottom: 48px;
+}
+
+.about__story {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    max-width: 640px;
+}
+// Large media + a quiet quote card, inspired by Alture's about composition.
+
+.about--quote .about__media {
+    height: clamp(560px, 47vw, 820px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 40px;
+}
+
+.about--quote .about__image {
+    position: absolute;
+    inset: 0;
+}
+
+.about--quote .about__quote {
+    position: relative;
+    background: #252720ed;
+    color: white;
+    border-radius: var(--radius);
+    padding: clamp(24px, 3vw, 48px);
+    max-width: 560px;
+}
+
+.about--quote .about__author {
+    color: #dce0d4;
+}
+
+.about--quote .about__content {
+    padding-inline: clamp(0px, 2vw, 32px);
+}
+// An editorial statement with a wide image and a compact evidence column.
+
+.about--editorial .about__intro {
+    grid-template-columns: 1fr;
+}
+
+.about--editorial .about__layout {
+    grid-template-columns: 1.35fr 1fr;
+    align-items: stretch;
+}
+
+.about--editorial .about__media {
+    min-height: 460px;
+}
+
+.about--editorial .about__image {
+    position: absolute;
+    inset: 0;
+}
+
+.about--editorial .about__story {
+    justify-content: space-between;
+    padding-block: 8px;
+    gap: 48px;
+}
+// Text-led introduction with an offset pair of photographs.
+
+.about--paired .about__media {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: end;
+    gap: 20px;
+    height: 640px;
+    border-radius: 0;
+}
+
+.about--paired .about__image {
+    min-height: 0;
+    border-radius: var(--radius);
+}
+
+.about--paired .about__image:last-child {
+    height: 74%;
+}
+
+.about--paired .about__facts {
+    width: 100%;
+    margin-top: 16px;
+}
+// One shared surface, balanced image and a personal point of view.
+
+.about--panel .about__panel {
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    padding: clamp(24px, 4vw, 64px);
+}
+
+.about--panel .about__media {
+    min-height: 620px;
+    align-self: stretch;
+}
+
+.about--panel .about__image {
+    position: absolute;
+    inset: 0;
+}
+
+.about--panel .about__quote {
+    border-top: 1px solid var(--color-border);
+    padding-top: 28px;
+    margin-top: 8px;
+}
+// A broad introduction followed by a photo and an unframed company story.
+
+.about--story .about__intro {
+    max-width: 960px;
+    grid-template-columns: 1fr;
+}
+
+.about--story .about__story {
+    align-self: end;
+    padding-block: 32px;
+    justify-content: center;
+    margin-inline: auto;
+}
+
+.about--story .about__layout {
+    grid-template-columns: 1.2fr 1fr;
+    align-items: stretch;
+}
+
+.about--story .about__media {
+    min-height: 480px;
+}
+
+.about--story .about__image {
+    position: absolute;
+    inset: 0;
+}
+
 @media (max-width: 1100px) {
-  .about {
-    &__manifesto-body { grid-template-columns: 1fr; gap: 40px; }
-    &__panorama-story { grid-template-columns: 1fr 1fr; }
-    &__panorama-story > h3 { grid-column: 1 / -1; }
-    &__facts { gap: 16px; }
-    &--quote .about__media { padding: 24px; }
-    &--paired .about__media { height: 520px; gap: 12px; }
-    &--panel .about__media { min-height: 540px; }
-  }
+    .about__manifesto-body {
+        grid-template-columns: 1fr;
+        gap: 40px;
+    }
+    .about__panorama-story {
+        grid-template-columns: 1fr 1fr;
+    }
+    .about__panorama-story > h3 {
+        grid-column: 1 / -1;
+    }
+    .about__facts {
+        gap: 16px;
+    }
+    .about--quote .about__media {
+        padding: 24px;
+    }
+    .about--paired .about__media {
+        height: 520px;
+        gap: 12px;
+    }
+    .about--panel .about__media {
+        min-height: 540px;
+    }
 }
+
 @media (max-width: 767px) {
-  .about {
-    &__manifesto-body { margin-top: 32px; }
-    &__panorama-heading { flex-direction: column; align-items: flex-start; gap: 24px; margin-bottom: 32px; }
-    &__panorama-story { grid-template-columns: 1fr; gap: 24px; margin-top: 32px; }
-    &--manifesto .about__facts { grid-template-columns: 1fr; gap: 24px; }
-    &__layout, &__intro,
-    &--editorial .about__layout,
-    &--story .about__intro,
-    &--story .about__layout { grid-template-columns: 1fr; }
-    &__intro { margin-bottom: 28px; gap: 24px; }
-    &__content { max-width: none; }
-    &--quote .about__media { height: 520px; }
-    &--quote .about__content { padding-inline: 0; }
-    &--editorial .about__media { min-height: 320px; }
-    &--editorial .about__story { gap: 32px; }
-    &--paired .about__media { height: 360px; }
-    &--panel .about__media { min-height: 360px; }
-    &--story .about__media { min-height: 320px; }
-  }
+    .about__manifesto-body {
+        margin-top: 32px;
+    }
+    .about__panorama-heading {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 24px;
+        margin-bottom: 32px;
+    }
+    .about__panorama-story {
+        grid-template-columns: 1fr;
+        gap: 24px;
+        margin-top: 32px;
+    }
+    .about--manifesto .about__facts {
+        grid-template-columns: 1fr;
+        gap: 24px;
+    }
+    .about__layout,
+    .about__intro,
+    .about--editorial .about__layout,
+    .about--story .about__intro,
+    .about--story .about__layout {
+        grid-template-columns: 1fr;
+    }
+    .about__intro {
+        margin-bottom: 28px;
+        gap: 24px;
+    }
+    .about__content {
+        max-width: none;
+    }
+    .about--quote .about__media {
+        height: 520px;
+    }
+    .about--quote .about__content {
+        padding-inline: 0;
+    }
+    .about--editorial .about__media {
+        min-height: 320px;
+    }
+    .about--editorial .about__story {
+        gap: 32px;
+    }
+    .about--paired .about__media {
+        height: 360px;
+    }
+    .about--panel .about__media {
+        min-height: 360px;
+    }
+    .about--story .about__media {
+        min-height: 320px;
+    }
 }
 
 // about-v40 Image + Notes (anselat agent): rounded photo beside two or more short notes.
+
 .about--notes {
-  container-type: inline-size;
-  .about__notes { display: grid; grid-template-columns: 1fr 1fr; gap: 60px; align-items: start; }
-  .about__notes-media { margin: 0; }
-  .about__notes-image { width: 100%; height: auto; object-fit: cover; border-radius: calc(var(--radius) * 2); }
-  .about__notes-list { display: flex; flex-direction: column; justify-content: space-evenly; gap: 60px; }
-  .about__note { display: flex; flex-direction: column; gap: clamp(24px, 3vw, 46px); }
-  .about__note .section__description { max-width: none; font-weight: 300; line-height: 1.4; }
-  @container (max-width: 1000px) { .about__notes { grid-template-columns: minmax(0, 1fr); gap: 50px; } }
+    container-type: inline-size;
+}
+
+.about--notes .about__notes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 60px;
+    align-items: start;
+}
+
+.about--notes .about__notes-media {
+    margin: 0;
+}
+
+.about--notes .about__notes-image {
+    width: 100%;
+    height: auto;
+    object-fit: cover;
+    border-radius: calc(var(--radius) * 2);
+}
+
+.about--notes .about__notes-list {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-evenly;
+    gap: 60px;
+}
+
+.about--notes .about__note {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(24px, 3vw, 46px);
+}
+
+.about--notes .about__note .section__description {
+    max-width: none;
+    font-weight: 300;
+    line-height: 1.4;
+}
+
+@container (max-width: 1000px) {
+    .about--notes .about__notes {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 50px;
+    }
 }

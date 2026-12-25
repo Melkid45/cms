@@ -1,3 +1,4 @@
+import { validBlockStyles } from "./block-styles";
 import { headerContactHref } from "./header-contacts";
 import "server-only";
 import { FONT_PAIR_IDS } from "./font-pairs";
@@ -47,7 +48,9 @@ const globalStore = globalThis as typeof globalThis & {
   cmsSql?: ReturnType<typeof postgres>;
   cmsDatabaseReady?: Promise<void>;
 };
+const blockCss = z.string().max(20000).refine(validBlockStyles, "Invalid scoped CSS.");
 const section = z.object({
+  blockStyles: blockCss.optional(),
   actions: actionsSchema.optional(),
   formId: z.string().max(100).optional(),
   form: formDefinitionSchema.optional(),
@@ -379,6 +382,9 @@ const schema = z.object({
     .optional(),
   // Website-wide SEO (lib/builder/seo/schema.ts), design roles only.
   seo: siteSeoSchema,
+  variantStyles: z.record(z.string().refine((id) => !!definition(id)), blockCss)
+    .refine((styles) => Object.values(styles).join("").length <= 100000)
+    .optional(),
   customCss: z
     .string()
     .max(100000)

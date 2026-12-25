@@ -10,13 +10,17 @@ export type SourceRule = {
   score: number;
 };
 
-export function sourceRules(source: string, target: StyleTarget): SourceRule[] {
+export function sourceRules(
+  source: string,
+  target?: StyleTarget,
+): SourceRule[] {
   const rules: SourceRule[] = [];
   parse(source).walk((rule) => {
     if (
       rule.type !== "rule" &&
       !(rule.type === "atrule" && ["media", "container"].includes(rule.name))
-    ) return;
+    )
+      return;
     const start = rule.source?.start?.offset;
     const declarations = rule.nodes?.filter((node) => node.type === "decl");
     if (start == null || !declarations?.length) return;
@@ -29,7 +33,11 @@ export function sourceRules(source: string, target: StyleTarget): SourceRule[] {
       if (parent.type === "rule") selectors.unshift(parent.selectors);
       if (parent.type === "atrule") {
         if (parent.name === "media" || parent.name === "container") {
-          responsive.unshift(parent.name === "media" ? parent.params : `Container ${parent.params}`);
+          responsive.unshift(
+            parent.name === "media"
+              ? parent.params
+              : `Container ${parent.params}`,
+          );
         } else {
           context.unshift(`@${parent.name} ${parent.params}`);
         }
@@ -53,33 +61,67 @@ export function sourceRules(source: string, target: StyleTarget): SourceRule[] {
       )
       .join(", ");
     try {
-      if (!target.element.matches(effective)) return;
+      if (target) {
+        const subject = effective.replace(
+          /(?::hover|::before|::after|:focus-visible|:active)(?=,|$)/g,
+          "",
+        );
+        const section = target.element.closest("[data-section-id]");
+        if (
+          subject === "&"
+            ? target.element !== section
+            : !target.element.matches(subject)
+        )
+          return;
+      }
     } catch {
       // Sass interpolation and other non-CSS selectors are editable in Full source.
       return;
     }
 
-    const score = Array.from(target.element.classList).some((name) =>
-      !/^(heading|text|button|container)(--.*)?$/.test(name) &&
-      effective.includes(`.${name}`),
-    ) ? 4 : 1;
+    const localClass =
+      target &&
+      Array.from(target.element.classList).some(
+        (name) =>
+          !/^(heading|text|button|container)(--.*)?$/.test(name) &&
+          effective.includes(`.${name}`),
+      );
+    const score = target
+      ? localClass
+        ? 4
+        : 1
+      : Number(effective === ":root") * 4;
     rules.push({
       start,
       selector: effective,
       formatted: [
         `${effective} {`,
-        ...declarations.map((node) => `    ${node.prop}: ${node.value}${node.important ? " !important" : ""};`),
+        ...declarations.map(
+          (node) =>
+            `    ${node.prop}: ${node.value}${node.important ? " !important" : ""};`,
+        ),
         "}",
       ].join("\n"),
       label: [...context, effective].join(" · "),
       responsive: responsive.length ? responsive.join(" · ") : null,
-      score,
+      score: /:(?:hover|focus-visible|active|:before|:after)$/.test(effective)
+        ? 0
+        : score,
     });
   });
-  return rules.sort((a, b) => Number(!!a.responsive) - Number(!!b.responsive) || b.score - a.score || a.start - b.start);
+  return rules.sort(
+    (a, b) =>
+      Number(!!a.responsive) - Number(!!b.responsive) ||
+      b.score - a.score ||
+      a.start - b.start,
+  );
 }
 
-export function replaceRuleDeclarations(source: string, selected: SourceRule, code: string) {
+export function replaceRuleDeclarations(
+  source: string,
+  selected: SourceRule,
+  code: string,
+) {
   const edited = parse(code).nodes;
   const replacement = edited[0];
   if (
@@ -87,32 +129,45 @@ export function replaceRuleDeclarations(source: string, selected: SourceRule, co
     replacement?.type !== "rule" ||
     replacement.selector !== selected.selector ||
     replacement.nodes.some(
-      (node) => node.type !== "decl" && !(
-        node.type === "atrule" &&
-        ["media", "container"].includes(node.name) &&
-        node.params.trim() &&
-        node.nodes?.every((child) => child.type === "decl")
-      ),
+      (node) =>
+        node.type !== "decl" &&
+        !(
+          node.type === "atrule" &&
+          ["media", "container"].includes(node.name) &&
+          node.params.trim() &&
+          node.nodes?.every((child) => child.type === "decl")
+        ),
     )
   ) {
-    throw new Error("Keep the selector and edit its properties or add @media and @container blocks containing properties.");
+    throw new Error(
+      "Keep the selector and edit its properties or add @media and @container blocks containing properties.",
+    );
   }
 
+  if (selected.start === -1)
+    return [source.trimEnd(), code.trim()].filter(Boolean).join("\n\n") + "\n";
   const root = parse(source);
   root.walk((rule) => {
     if (
       (rule.type !== "rule" && rule.type !== "atrule") ||
       !rule.nodes ||
       rule.source?.start?.offset !== selected.start
-    ) return;
+    )
+      return;
     const existing = rule.nodes.filter((node) => node.type === "decl");
     const updated = replacement.nodes.filter((node) => node.type === "decl");
     existing.forEach((current, index) => {
       const next = updated[index];
       if (!next) {
         current.remove();
-      } else if (current.prop !== next.prop || current.value !== next.value || !!current.important !== !!next.important) {
-        current.replaceWith(next.clone({ raws: { ...next.raws, before: current.raws.before } }));
+      } else if (
+        current.prop !== next.prop ||
+        current.value !== next.value ||
+        !!current.important !== !!next.important
+      ) {
+        current.replaceWith(
+          next.clone({ raws: { ...next.raws, before: current.raws.before } }),
+        );
       }
     });
     if (updated.length > existing.length) {
@@ -132,7 +187,12 @@ export function replaceRuleDeclarations(source: string, selected: SourceRule, co
       const parentIndentation = rule.raws.before?.split("\n").at(-1) ?? "";
       const unit = indentation.slice(parentIndentation.length) || "    ";
       const nested = responsive.clone({
-        raws: { ...responsive.raws, before, after: `\n${indentation}`, semicolon: true },
+        raws: {
+          ...responsive.raws,
+          before,
+          after: `\n${indentation}`,
+          semicolon: true,
+        },
       });
       nested.walkDecls((declaration) => {
         declaration.raws.before = `\n${indentation}${unit}`;

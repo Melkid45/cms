@@ -1,21 +1,107 @@
 .button {
-  display: inline-flex; align-items: center; justify-content: center; gap: 24px;
-  min-height: 52px; padding: 14px 24px; border: 1px solid transparent; border-radius: 8px;
-  background: var(--color-ink); color: white; font-weight: 600; transition: background .2s, color .2s;
-  &:hover { background: var(--color-button-hover); }
-  &--outline { background: transparent; color: var(--color-ink); border-color: var(--color-border); }
-  &--outline:hover { background: var(--color-surface); }
-  &--light { background: white; color: var(--color-ink); }
-  &--light:hover { background: var(--color-accent); }
-  &--accent { background: var(--color-accent); color: var(--color-ink); }
-  &--accent:hover { background: color-mix(in srgb, var(--color-accent) 80%, var(--color-ink)); }
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    min-height: 52px;
+    max-width: 100%;
+    min-width: 0;
+    padding: 14px 24px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: var(--color-ink);
+    color: white;
+    font-weight: 600;
+    transition:
+        background 0.2s,
+        color 0.2s;
 }
-.actions { display: flex; flex-wrap: wrap; gap: 12px; }
-.eyebrow { display: inline-flex; align-items: center; gap: 10px; }
-.text-link { display: inline-flex; align-items: center; gap: 12px; text-decoration: underline; text-decoration-color: var(--color-border); text-underline-offset: 6px; transition: color .2s, text-decoration-color .2s; }
-.text-link svg { flex-shrink: 0; }
-.text-link:hover { color: var(--color-interactive); text-decoration-color: currentColor; }
 
-.person { display: flex; align-items: center; gap: 16px; }
-.person__avatar { display: block; width: 52px; height: 52px; flex: 0 0 52px; object-fit: cover; border-radius: 50%; }
-.person__avatar--initials { display: grid; place-items: center; background: var(--color-accent); color: var(--color-ink); }
+.button:hover {
+    background: var(--color-button-hover);
+}
+
+.button--outline {
+    background: transparent;
+    color: var(--color-ink);
+    border-color: var(--color-border);
+}
+
+.button--outline:hover {
+    background: var(--color-surface);
+}
+
+.button--light {
+    background: white;
+    color: var(--color-ink);
+}
+
+.button--light:hover {
+    background: var(--color-accent);
+}
+
+.button--accent {
+    background: var(--color-accent);
+    color: var(--color-ink);
+}
+
+.button--accent:hover {
+    background: color-mix(in srgb, var(--color-accent) 80%, var(--color-ink));
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--actions-gap);
+}
+
+.eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.text-link {
+    display: inline-flex;
+    min-width: 0;
+    max-width: 100%;
+    align-items: center;
+    gap: 12px;
+    text-decoration: underline;
+    text-decoration-color: var(--color-border);
+    text-underline-offset: 6px;
+    transition:
+        color 0.2s,
+        text-decoration-color 0.2s;
+}
+
+.text-link svg {
+    flex-shrink: 0;
+}
+
+.text-link:hover {
+    color: var(--color-interactive);
+    text-decoration-color: currentColor;
+}
+
+.person {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.person__avatar {
+    display: block;
+    width: 52px;
+    height: 52px;
+    flex: 0 0 52px;
+    object-fit: cover;
+    border-radius: 50%;
+}
+
+.person__avatar--initials {
+    display: grid;
+    place-items: center;
+    background: var(--color-accent);
+    color: var(--color-ink);
+}

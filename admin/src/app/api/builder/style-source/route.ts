@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 import { readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { compileString } from "sass";
@@ -40,7 +41,7 @@ async function access(request: Request) {
     );
   }
   if (
-    request.method === "PUT" &&
+    request.method !== "GET" &&
     request.headers.get("origin") !== `http://${host}`
   ) {
     throw new StoreError("Open the editor from the local admin.", 403);
@@ -49,10 +50,11 @@ async function access(request: Request) {
 }
 
 async function sources(variant: string) {
+  const root = await realpath(path.resolve(process.cwd(), "../frontend/src"));
+  if (variant === "shared") return { root, files: sharedFiles };
   const family = definition(variant)?.family;
   if (!family || !/^[a-z-]+$/.test(family))
     throw new StoreError("Unknown block.", 404);
-  const root = await realpath(path.resolve(process.cwd(), "../frontend/src"));
   const directory = `components/${["header", "footer"].includes(family) ? "layout" : "sections"}/${family}`;
   const files = [
     `${directory}/${family}.scss`,
@@ -104,6 +106,75 @@ const input = z.object({
   source: z.string().max(500_000),
   revision: z.string().length(64),
 });
+// Compile the actual library entry with one in-memory source replacement.
+function compilePreview(filename: string, source: string) {
+  const builder = path.resolve(process.cwd(), "src/components/builder");
+  const frontend = path.resolve(process.cwd(), "../frontend/src");
+  const entry = path.join(builder, "site.scss");
+  const virtual = (file: string) => new URL(`harbstone:${file}`);
+  const importer = {
+    canonicalize(url: string, context: { containingUrl: URL | null }) {
+      if (url.startsWith("sass:")) return null;
+      const base = context.containingUrl?.pathname ?? entry;
+      const requested = url.startsWith("harbstone:")
+        ? new URL(url).pathname
+        : path.resolve(path.dirname(base), url);
+      const ext = path.extname(requested);
+      const direct = ext === ".scss" ? requested : requested + ".scss";
+      const partial = path.join(
+        path.dirname(direct),
+        "_" + path.basename(direct),
+      );
+      const match = [direct, partial].find(
+        (candidate) =>
+          (candidate.startsWith(frontend + path.sep) ||
+            candidate.startsWith(builder + path.sep)) &&
+          existsSync(candidate),
+      );
+      return match ? virtual(match) : null;
+    },
+    load(url: URL) {
+      return {
+        contents:
+          url.pathname === filename
+            ? source
+            : readFileSync(url.pathname, "utf8"),
+        syntax: "scss" as const,
+      };
+    },
+  };
+  return compileString(readFileSync(entry, "utf8"), {
+    url: virtual(entry),
+    importer,
+    logger: { warn() {}, debug() {} },
+  }).css;
+}
+
+export async function POST(request: Request) {
+  try {
+    await access(request);
+    const parsed = input.safeParse(await readJson(request, 2_500_000));
+    if (!parsed.success) throw new StoreError("Invalid stylesheet edit.");
+    const edit = parsed.data;
+    const { filename, revision: current } = await load(edit.variant, edit.file);
+    if (edit.revision !== current)
+      throw new StoreError(
+        "This file changed on disk. Reload its source.",
+        409,
+      );
+    try {
+      compileString(edit.source, { logger: { warn() {}, debug() {} } });
+      return Response.json({ css: compilePreview(filename, edit.source) });
+    } catch (error) {
+      throw new StoreError(
+        error instanceof Error ? error.message : "Invalid SCSS.",
+      );
+    }
+  } catch (error) {
+    return errorResponse(error);
+  }
+}
+
 const saving = new Set<string>();
 
 export async function PUT(request: Request) {
@@ -124,15 +195,16 @@ export async function PUT(request: Request) {
           409,
         );
       }
+      let css: string;
+      try {
+        compileString(edit.source, { logger: { warn() {}, debug() {} } });
+        css = compilePreview(filename, edit.source);
+      } catch (error) {
+        throw new StoreError(
+          error instanceof Error ? error.message : "Invalid SCSS.",
+        );
+      }
       if (edit.source !== current) {
-        try {
-          // No filesystem importers: validation compiles the submitted source in isolation.
-          compileString(edit.source, { logger: { warn() {}, debug() {} } });
-        } catch (error) {
-          throw new StoreError(
-            error instanceof Error ? error.message : "Invalid SCSS.",
-          );
-        }
         const temporary = `${filename}.${randomUUID()}.tmp`;
         try {
           await writeFile(temporary, edit.source, { flag: "wx" });
@@ -141,7 +213,7 @@ export async function PUT(request: Request) {
           await rm(temporary, { force: true });
         }
       }
-      return Response.json({ revision: revision(edit.source) });
+      return Response.json({ revision: revision(edit.source), css });
     } finally {
       saving.delete(filename);
     }

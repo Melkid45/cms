@@ -71,6 +71,22 @@ let clientChange=structuredClone(ownerProject);clientChange.pages[0].sections.at
 clientChange=structuredClone(ownerProject);clientChange.pages[0].sections.at(-1).form.columns=3;assert(clientProjectError(clientChange,ownerProject));
 clientChange=structuredClone(ownerProject);clientChange.pages[0].sections.at(-1).form.fields[0].type="email";assert(clientProjectError(clientChange,ownerProject));
 
+// A layout edit must cover the mobile menu and remain independent of page content.
+const { blockStyles, validBlockStyles } = load(path.join(root, "src/lib/builder/block-styles.ts"));
+const styled = structuredClone(project);
+styled.layout.header.blockStyles = ".site-menu__links a { color: red; }";
+styled.layout.footer.blockStyles = ".site-footer { padding-block: 48px; }";
+for (const part of ["header", "footer"]) {
+  const section = styled.layout[part];
+  const html = renderToStaticMarkup(createElement(SectionRenderer, { section, project: styled, layoutPart: part }));
+  assert.equal(html.split(`data-style-layout="${part}"`).length - 1, part === "header" ? 2 : 1);
+  assert(validBlockStyles(section.blockStyles));
+}
+assert.match(blockStyles(styled, []), /data-style-layout="header"/);
+assert.equal(blockStyles(styled, [], false), "");
+assert(clientProjectError(styled, project));
+assert(!validBlockStyles("& + div { color: red; }"));
+
 const { normalizeProject, preparePages, publicProject, hasDraftChanges } = load(
   path.join(root, "src/lib/builder/workflows.ts"),
 );

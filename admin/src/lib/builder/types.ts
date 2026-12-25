@@ -29,6 +29,7 @@ export interface Definition {
   thumbnail: string;
 }
 export interface Section {
+  blockStyles?: string;
   actions?: Record<string, ContentAction>;
   formId?: string;
   form?: CmsForm;
@@ -243,6 +244,7 @@ export interface Project {
   // Per-website stylesheet written by the design team (designer pack): same blocks,
   // unique look. Applied inside .site-canvas on public pages and previews.
   customCss?: string;
+  variantStyles?: Record<string, string>;
   // Font pair id from lib/builder/font-pairs.ts; set by the design team.
   fonts?: string;
   // Style preset values (radius, spacing, button shape, surface/muted colours); see style-presets.ts.

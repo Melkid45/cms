@@ -1,177 +1,753 @@
-.advantages {
-  &__wide-image { position: relative; height: clamp(320px, 38vw, 600px); overflow: hidden; border-radius: var(--radius); }
-  &--overlap > .container { display: grid; }
-  &--overlap .advantages__wide-image { grid-area: 1 / 1; height: 100%; min-height: clamp(640px, 54vw, 860px); }
-  &__overlap-panel { grid-area: 1 / 1; align-self: end; position: relative; margin: 160px clamp(24px, 4vw, 64px) clamp(24px, 4vw, 64px); padding: clamp(24px, 4vw, 56px); border-radius: var(--radius); background: var(--color-surface); }
-  &__principles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; margin-top: 40px; }
-  &--principles > .container { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: var(--layout-gap); align-items: start; }
-  &__statement { display: flex; flex-direction: column; align-items: flex-start; gap: 24px; }
-  &__principle-list { display: flex; flex-direction: column; }
-  &__principle { display: flex; flex-direction: column; gap: 16px; padding-block: 32px; border-bottom: 1px solid var(--color-border); }
-  &__principle:first-child { padding-top: 0; }
-  &__principle:last-child { border-bottom: 0; padding-bottom: 0; }
-  &__header { display: grid; grid-template-columns: 1.2fr 1fr; gap: var(--layout-gap); align-items: end; margin-bottom: 56px; }
-  &__header > .section__description { justify-self: end; max-width: 600px; }
-  &__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px; }
-  &__item { display: flex; flex-direction: column; align-items: flex-start; gap: 32px; padding-top: 32px; border-top: 1px solid var(--color-border); }
-  &__icon { display: block; width: 36px; height: 36px; flex: 0 0 36px; color: var(--color-interactive); }
-  &--grid {
-    .advantages__grid { gap: 24px; }
-    .advantages__item { padding: clamp(24px, 2vw, 36px); border: 1px solid var(--color-border); border-radius: var(--radius); }
-    .advantages__icon-wrap { display: flex; align-items: center; justify-content: center; width: 64px; height: 64px; flex: 0 0 64px; border-radius: 14px; background: var(--color-surface); }
-  }
-  &__copy { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-  &__layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--layout-gap); align-items: stretch; }
-  &__visual { position: relative; margin: 0; min-height: 600px; overflow: hidden; border-radius: var(--radius); }
-  &__image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-  &__content { display: flex; flex-direction: column; gap: 40px; }
-  &__row { display: flex; gap: 24px; align-items: flex-start; padding-block: 24px; border-top: 1px solid var(--color-border); }
-  &__row:last-child { padding-bottom: 0; }
-  &__panel { border-radius: var(--radius); background: var(--color-surface); padding: clamp(24px, 4vw, 64px); }
-  &--panel {
-    .advantages__panel { background: var(--color-ink); color: white; }
-    .section__description { color: color-mix(in srgb, var(--color-bg) 85%, var(--color-ink)); }
-    .advantages__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
-    .advantages__card { display: flex; flex-direction: column; gap: 24px; padding-top: 32px; border-top: 1px solid color-mix(in srgb, var(--color-ink) 65%, white); }
-    .advantages__card > .section__description { margin-top: auto; }
-  }
-  &--numbers {
-    .advantages__layout { align-items: start; }
-    .advantages__intro { max-width: 640px; }
-  }
-  &__facts { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px 40px; }
-  &__fact { display: flex; flex-direction: column; gap: 24px; border-top: 1px solid var(--color-border); padding-top: 28px; }
-  &__fact > dd { margin: 0; }
-  &__tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 24px; }
-  &__tab { display: flex; align-items: center; gap: 20px; min-width: 0; padding: 24px; border: 1px solid var(--color-border); border-radius: var(--radius); color: var(--color-ink); background: transparent; text-align: left; cursor: pointer; transition: background .2s, border-color .2s; }
-  &__tab:hover { background: var(--color-surface); }
-  &__tab[aria-selected="true"] { background: var(--color-accent); border-color: var(--color-accent); }
-  &__panels { display: grid; gap: 24px; }
-  &__detail { display: grid; grid-template-columns: 1.2fr 1fr; background: var(--color-surface); border-radius: var(--radius); overflow: hidden; }
-  &__detail .advantages__visual { min-height: 480px; border-radius: 0; }
-  &__detail-copy { justify-content: center; padding: clamp(24px, 4vw, 64px); }
-  &--interactive.is-enhanced {
-    .advantages__panels { gap: 0; }
-    .advantages__detail { grid-area: 1 / 1; visibility: hidden; pointer-events: none; }
-    .advantages__detail.is-active { visibility: visible; pointer-events: auto; }
-  }
+.advantages__wide-image {
+    position: relative;
+    height: clamp(320px, 38vw, 600px);
+    overflow: hidden;
+    border-radius: var(--radius);
 }
+
+.advantages--overlap > .container {
+    display: grid;
+}
+
+.advantages--overlap .advantages__wide-image {
+    grid-area: 1 / 1;
+    height: 100%;
+    min-height: clamp(640px, 54vw, 860px);
+}
+
+.advantages__overlap-panel {
+    grid-area: 1 / 1;
+    align-self: end;
+    position: relative;
+    margin: 160px clamp(24px, 4vw, 64px) clamp(24px, 4vw, 64px);
+    padding: clamp(24px, 4vw, 56px);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+}
+
+.advantages__principles {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 32px;
+    margin-top: 40px;
+}
+
+.advantages--principles > .container {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    gap: var(--layout-gap);
+    align-items: start;
+}
+
+.advantages__statement {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 24px;
+}
+
+.advantages__principle-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.advantages__principle {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding-block: 32px;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.advantages__principle:first-child {
+    padding-top: 0;
+}
+
+.advantages__principle:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+}
+
+.advantages__header {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: var(--layout-gap);
+    align-items: end;
+    margin-bottom: 56px;
+}
+
+.advantages__header > .section__description {
+    justify-self: end;
+    max-width: 600px;
+}
+
+.advantages__grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 40px;
+}
+
+.advantages__item {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 32px;
+    padding-top: 32px;
+    border-top: 1px solid var(--color-border);
+}
+
+.advantages__icon {
+    display: block;
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+    color: var(--color-interactive);
+}
+
+.advantages--grid .advantages__grid {
+    gap: 24px;
+}
+
+.advantages--grid .advantages__item {
+    padding: clamp(24px, 2vw, 36px);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+}
+
+.advantages--grid .advantages__icon-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 64px;
+    height: 64px;
+    flex: 0 0 64px;
+    border-radius: 14px;
+    background: var(--color-surface);
+}
+
+.advantages__copy {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+}
+
+.advantages__layout {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--layout-gap);
+    align-items: stretch;
+}
+
+.advantages__visual {
+    position: relative;
+    margin: 0;
+    min-height: 600px;
+    overflow: hidden;
+    border-radius: var(--radius);
+}
+
+.advantages__image {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.advantages__content {
+    display: flex;
+    flex-direction: column;
+    gap: 40px;
+}
+
+.advantages__row {
+    display: flex;
+    gap: 24px;
+    align-items: flex-start;
+    padding-block: 24px;
+    border-top: 1px solid var(--color-border);
+}
+
+.advantages__row:last-child {
+    padding-bottom: 0;
+}
+
+.advantages__panel {
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    padding: clamp(24px, 4vw, 64px);
+}
+
+.advantages--panel .advantages__panel {
+    background: var(--color-ink);
+    color: white;
+}
+
+.advantages--panel .section__description {
+    color: color-mix(in srgb, var(--color-bg) 85%, var(--color-ink));
+}
+
+.advantages--panel .advantages__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px;
+}
+
+.advantages--panel .advantages__card {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    padding-top: 32px;
+    border-top: 1px solid color-mix(in srgb, var(--color-ink) 65%, white);
+}
+
+.advantages--panel .advantages__card > .section__description {
+    margin-top: auto;
+}
+
+.advantages--numbers .advantages__layout {
+    align-items: start;
+}
+
+.advantages--numbers .advantages__intro {
+    max-width: 640px;
+}
+
+.advantages__facts {
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 48px 40px;
+}
+
+.advantages__fact {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    border-top: 1px solid var(--color-border);
+    padding-top: 28px;
+}
+
+.advantages__fact > dd {
+    margin: 0;
+}
+
+.advantages__tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.advantages__tab {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    min-width: 0;
+    padding: 24px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    color: var(--color-ink);
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+    transition:
+        background 0.2s,
+        border-color 0.2s;
+}
+
+.advantages__tab:hover {
+    background: var(--color-surface);
+}
+
+.advantages__tab[aria-selected="true"] {
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+}
+
+.advantages__panels {
+    display: grid;
+    gap: 24px;
+}
+
+.advantages__detail {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    background: var(--color-surface);
+    border-radius: var(--radius);
+    overflow: hidden;
+}
+
+.advantages__detail .advantages__visual {
+    min-height: 480px;
+    border-radius: 0;
+}
+
+.advantages__detail-copy {
+    justify-content: center;
+    padding: clamp(24px, 4vw, 64px);
+}
+
+.advantages--interactive.is-enhanced .advantages__panels {
+    gap: 0;
+}
+
+.advantages--interactive.is-enhanced .advantages__detail {
+    grid-area: 1 / 1;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.advantages--interactive.is-enhanced .advantages__detail.is-active {
+    visibility: visible;
+    pointer-events: auto;
+}
+
 @media (max-width: 1100px) {
-  .advantages {
-    &__tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    &__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 32px; }
-    &--panel .advantages__grid { grid-template-columns: 1fr; }
-    &--panel .advantages__card { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 32px; }
-    &--panel .advantages__card > .section__description { margin-top: 0; }
-    &__facts { gap: 32px 24px; }
-  }
+    .advantages__tabs {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .advantages__grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 40px 32px;
+    }
+    .advantages--panel .advantages__grid {
+        grid-template-columns: 1fr;
+    }
+    .advantages--panel .advantages__card {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        align-items: start;
+        gap: 32px;
+    }
+    .advantages--panel .advantages__card > .section__description {
+        margin-top: 0;
+    }
+    .advantages__facts {
+        gap: 32px 24px;
+    }
 }
+
 @media (max-width: 767px) {
-  .advantages {
-    &__overlap-panel { margin: 160px 16px 16px; padding: 24px; }
-    &__principles { grid-template-columns: minmax(0, 1fr); gap: 24px; }
-    &--principles > .container { grid-template-columns: minmax(0, 1fr); gap: 32px; }
-    &__tab { flex-direction: column; align-items: flex-start; gap: 16px; padding: 20px; }
-    &__detail { grid-template-columns: 1fr; }
-    &__detail .advantages__visual { min-height: 280px; }
-    &__header, &__layout { grid-template-columns: 1fr; }
-    &__header { gap: 24px; margin-bottom: 32px; }
-    &__header > .section__description { justify-self: start; }
-    &__grid { grid-template-columns: 1fr; gap: 32px; }
-    &__item { gap: 24px; padding-top: 24px; }
-    &__visual { min-height: 360px; }
-    &__content { gap: 32px; }
-    &__row { gap: 20px; }
-    &--panel .advantages__card { grid-template-columns: 1fr; gap: 24px; }
-  }
+    .advantages__overlap-panel {
+        margin: 160px 16px 16px;
+        padding: 24px;
+    }
+    .advantages__principles {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 24px;
+    }
+    .advantages--principles > .container {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 32px;
+    }
+    .advantages__tab {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 16px;
+        padding: 20px;
+    }
+    .advantages__detail {
+        grid-template-columns: 1fr;
+    }
+    .advantages__detail .advantages__visual {
+        min-height: 280px;
+    }
+    .advantages__header,
+    .advantages__layout {
+        grid-template-columns: 1fr;
+    }
+    .advantages__header {
+        gap: 24px;
+        margin-bottom: 32px;
+    }
+    .advantages__header > .section__description {
+        justify-self: start;
+    }
+    .advantages__grid {
+        grid-template-columns: 1fr;
+        gap: 32px;
+    }
+    .advantages__item {
+        gap: 24px;
+        padding-top: 24px;
+    }
+    .advantages__visual {
+        min-height: 360px;
+    }
+    .advantages__content {
+        gap: 32px;
+    }
+    .advantages__row {
+        gap: 20px;
+    }
+    .advantages--panel .advantages__card {
+        grid-template-columns: 1fr;
+        gap: 24px;
+    }
 }
+
 @media (max-width: 380px) {
-  .advantages__facts { grid-template-columns: 1fr; }
+    .advantages__facts {
+        grid-template-columns: 1fr;
+    }
 }
 
 // advantages-v40 Figures + advantages-v41 Plain Columns (anselat agent)
+
 .advantages--figures {
-  container-type: inline-size;
-  .advantages__figures { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 60px; }
-  .advantages__figure { flex: 0 1 auto; display: flex; flex-direction: column; gap: 24px; }
-  .advantages__figure-value { font-family: var(--font-body); font-weight: 400; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: lining-nums tabular-nums; }
-  @container (max-width: 600px) { .advantages__figures { display: grid; grid-template-columns: minmax(0, 1fr); } .advantages__figure { align-items: center; text-align: center; } .advantages__figure-value { font-weight: 500; } }
+    container-type: inline-size;
 }
+
+.advantages--figures .advantages__figures {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 60px;
+}
+
+.advantages--figures .advantages__figure {
+    flex: 0 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.advantages--figures .advantages__figure-value {
+    font-family: var(--font-body);
+    font-weight: 400;
+    letter-spacing: -0.03em;
+    line-height: 1;
+    font-variant-numeric: lining-nums tabular-nums;
+}
+
+@container (max-width: 600px) {
+    .advantages--figures .advantages__figures {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .advantages--figures .advantages__figure {
+        align-items: center;
+        text-align: center;
+    }
+    .advantages--figures .advantages__figure-value {
+        font-weight: 500;
+    }
+}
+
 .advantages--columns {
-  container-type: inline-size;
-  .advantages__columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8%; padding-inline: clamp(0px, 5vw, 100px); }
-  .advantages__column { display: flex; flex-direction: column; gap: 40px; }
-  .advantages__column .section__description { font-weight: 300; line-height: 1.4; }
-  @container (max-width: 1000px) { .advantages__columns { grid-template-columns: minmax(0, 1fr); gap: 50px; padding-inline: 0; } .advantages__column { gap: 28px; } }
+    container-type: inline-size;
+}
+
+.advantages--columns .advantages__columns {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8%;
+    padding-inline: clamp(0px, 5vw, 100px);
+}
+
+.advantages--columns .advantages__column {
+    display: flex;
+    flex-direction: column;
+    gap: 40px;
+}
+
+.advantages--columns .advantages__column .section__description {
+    font-weight: 300;
+    line-height: 1.4;
+}
+
+@container (max-width: 1000px) {
+    .advantages--columns .advantages__columns {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 50px;
+        padding-inline: 0;
+    }
+    .advantages--columns .advantages__column {
+        gap: 28px;
+    }
 }
 
 // advantages-v30 (Counters): a row of big numbers with a short label, no intro.
+
 .advantages--counters {
-  container-type: inline-size;
-  .advantages__counters { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 40px; }
-  .advantages__item { display: flex; flex-direction: column; gap: 16px; padding: 0; background: none; box-shadow: none; }
-  .advantages__count { font-weight: 700; line-height: 1; }
+    container-type: inline-size;
 }
+
+.advantages--counters .advantages__counters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 40px;
+}
+
+.advantages--counters .advantages__item {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+}
+
+.advantages--counters .advantages__count {
+    font-weight: 700;
+    line-height: 1;
+}
+
 @container (max-width: 600px) {
-  .advantages--counters .advantages__counters { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .advantages--counters .advantages__counters {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+    }
 }
 
 // advantages-v20 (terms): a card of titled terms (repeatable) + four figure tiles on the side (empty tiles hidden).
+
 .advantages--terms {
-  container-type: inline-size;
-  .advantages__terms { display: grid; grid-template-columns: minmax(0, 1fr) 340px; align-items: start; gap: 20px; }
-  .advantages__terms-card { display: flex; flex-direction: column; gap: 22px; padding: 32px 26px; border-radius: var(--radius); background: var(--color-bg); box-shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 6px 20px rgb(0 0 0 / 0.05); }
-  .advantages__term { display: flex; flex-direction: column; gap: 8px; }
-  .advantages__term .heading { font-size: 19px; }
-  .advantages__facts-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .advantages__fact-tile { display: flex; flex-direction: column; gap: 6px; padding: 18px 16px; border-radius: var(--radius); background: var(--color-bg); box-shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 6px 20px rgb(0 0 0 / 0.05); }
-  .advantages__fact-tile:has(.heading:empty) { display: none; }
-  .advantages__fact-tile .text { color: var(--color-muted); }
-  @container (max-width: 860px) { .advantages__terms { grid-template-columns: minmax(0, 1fr); } }
+    container-type: inline-size;
+}
+
+.advantages--terms .advantages__terms {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    align-items: start;
+    gap: 20px;
+}
+
+.advantages--terms .advantages__terms-card {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    padding: 32px 26px;
+    border-radius: var(--radius);
+    background: var(--color-bg);
+    box-shadow:
+        0 1px 2px rgb(0 0 0 / 0.05),
+        0 6px 20px rgb(0 0 0 / 0.05);
+}
+
+.advantages--terms .advantages__term {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.advantages--terms .advantages__term .heading {
+    font-size: 19px;
+}
+
+.advantages--terms .advantages__facts-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.advantages--terms .advantages__fact-tile {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 18px 16px;
+    border-radius: var(--radius);
+    background: var(--color-bg);
+    box-shadow:
+        0 1px 2px rgb(0 0 0 / 0.05),
+        0 6px 20px rgb(0 0 0 / 0.05);
+}
+
+.advantages--terms .advantages__fact-tile:has(.heading:empty) {
+    display: none;
+}
+
+.advantages--terms .advantages__fact-tile .text {
+    color: var(--color-muted);
+}
+
+@container (max-width: 860px) {
+    .advantages--terms .advantages__terms {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 // advantages-v21 (strip): a dark band of 2–6 big figures with a short label each.
+
 .advantages--strip {
-  container-type: inline-size;
-  .advantages__strip { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; overflow: hidden; border-radius: calc(var(--radius) + 4px); background: var(--color-ink); color: var(--color-bg); }
-  .advantages__stat { display: flex; flex-direction: column; gap: 6px; padding: 28px 26px; }
-  .advantages__stat + .advantages__stat { box-shadow: inset 1px 0 0 color-mix(in srgb, var(--color-bg) 14%, transparent); }
-  .advantages__stat .heading { font-family: var(--font-heading); font-size: clamp(40px, 5vw, 64px); line-height: 1; letter-spacing: -0.04em; }
-  .advantages__stat .text { opacity: .7; }
-  @container (max-width: 760px) {
-    .advantages__strip { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row; }
-    .advantages__stat + .advantages__stat { box-shadow: none; }
-  }
+    container-type: inline-size;
+}
+
+.advantages--strip .advantages__strip {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    overflow: hidden;
+    border-radius: calc(var(--radius) + 4px);
+    background: var(--color-ink);
+    color: var(--color-bg);
+}
+
+.advantages--strip .advantages__stat {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 28px 26px;
+}
+
+.advantages--strip .advantages__stat + .advantages__stat {
+    box-shadow: inset 1px 0 0 color-mix(in srgb, var(--color-bg) 14%, transparent);
+}
+
+.advantages--strip .advantages__stat .heading {
+    font-family: var(--font-heading);
+    font-size: clamp(40px, 5vw, 64px);
+    line-height: 1;
+    letter-spacing: -0.04em;
+}
+
+.advantages--strip .advantages__stat .text {
+    opacity: 0.7;
+}
+
+@container (max-width: 760px) {
+    .advantages--strip .advantages__strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-auto-flow: row;
+    }
+    .advantages--strip .advantages__stat + .advantages__stat {
+        box-shadow: none;
+    }
 }
 
 // advantages-v22 (tiles): heading + row of soft tiles with a small icon square (six icon templates: check, pin,
 // truck, shield, clock, heart — pick per card), title and text. Four per row, two on tablets, one on phones.
+
 .advantages--tiles {
-  container-type: inline-size;
-  .advantages__tiles-title { margin-bottom: 20px; }
-  .advantages__tiles-title:empty { display: none; }
-  .advantages__tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-  .advantages__tile { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 20px; border-radius: var(--radius); background: var(--color-surface); }
-  .advantages__tile-icon { display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 8px; border-radius: 10px; background: var(--color-bg); }
-  .advantages__tile .heading { font-size: 18px; letter-spacing: -0.01em; }
-  .advantages__tile .text { color: var(--color-muted); }
-  @container (max-width: 900px) { .advantages__tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @container (max-width: 520px) { .advantages__tiles { grid-template-columns: minmax(0, 1fr); } }
+    container-type: inline-size;
+}
+
+.advantages--tiles .advantages__tiles-title {
+    margin-bottom: 20px;
+}
+
+.advantages--tiles .advantages__tiles-title:empty {
+    display: none;
+}
+
+.advantages--tiles .advantages__tiles {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.advantages--tiles .advantages__tile {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 20px;
+    border-radius: var(--radius);
+    background: var(--color-surface);
+}
+
+.advantages--tiles .advantages__tile-icon {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    margin-bottom: 8px;
+    border-radius: 10px;
+    background: var(--color-bg);
+}
+
+.advantages--tiles .advantages__tile .heading {
+    font-size: 18px;
+    letter-spacing: -0.01em;
+}
+
+.advantages--tiles .advantages__tile .text {
+    color: var(--color-muted);
+}
+
+@container (max-width: 900px) {
+    .advantages--tiles .advantages__tiles {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@container (max-width: 520px) {
+    .advantages--tiles .advantages__tiles {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
 // advantages-v70 Panels (landing agent, 2026-11-20): title + lead stacked on top, then calm panels
 // (title + text) in a 4/2/1-column grid. No icons, numbers or dividers.
+
 .advantages.advantages--panels {
-  container-type: inline-size;
-  .advantages__wrap { --container-width: 1400px; }
-  .advantages__intro { display: flex; flex-direction: column; gap: 20px; max-width: 760px; margin-bottom: clamp(40px, 5vw, 72px); }
-  .advantages__intro .heading { line-height: 1.04; letter-spacing: -0.035em; }
-  .advantages__intro .section__description { max-width: 600px; color: var(--color-muted); }
-  .advantages__intro .section__description:empty { display: none; }
-  .advantages__panels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(16px, 1.6vw, 24px); }
-  .advantages__point { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: clamp(24px, 2.4vw, 36px); border-radius: 14px; background: var(--color-surface); transition: box-shadow .35s ease; }
-  .advantages__point:hover { box-shadow: 0 18px 48px -26px rgb(0 0 0 / 24%); }
-  .advantages__point .heading { letter-spacing: -0.02em; }
-  .advantages__point .text { color: var(--color-muted); }
-  @container (max-width: 1100px) { .advantages__panels { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @container (max-width: 600px) { .advantages__panels { grid-template-columns: minmax(0, 1fr); } }
+    container-type: inline-size;
+}
+
+.advantages.advantages--panels .advantages__wrap {
+    --container-width: 1400px;
+}
+
+.advantages.advantages--panels .advantages__intro {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    max-width: 760px;
+    margin-bottom: clamp(40px, 5vw, 72px);
+}
+
+.advantages.advantages--panels .advantages__intro .heading {
+    line-height: 1.04;
+    letter-spacing: -0.035em;
+}
+
+.advantages.advantages--panels .advantages__intro .section__description {
+    max-width: 600px;
+    color: var(--color-muted);
+}
+
+.advantages.advantages--panels .advantages__intro .section__description:empty {
+    display: none;
+}
+
+.advantages.advantages--panels .advantages__panels {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: clamp(16px, 1.6vw, 24px);
+}
+
+.advantages.advantages--panels .advantages__point {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+    padding: clamp(24px, 2.4vw, 36px);
+    border-radius: 14px;
+    background: var(--color-surface);
+    transition: box-shadow 0.35s ease;
+}
+
+.advantages.advantages--panels .advantages__point:hover {
+    box-shadow: 0 18px 48px -26px rgb(0 0 0 / 24%);
+}
+
+.advantages.advantages--panels .advantages__point .heading {
+    letter-spacing: -0.02em;
+}
+
+.advantages.advantages--panels .advantages__point .text {
+    color: var(--color-muted);
+}
+
+@container (max-width: 1100px) {
+    .advantages.advantages--panels .advantages__panels {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@container (max-width: 600px) {
+    .advantages.advantages--panels .advantages__panels {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }

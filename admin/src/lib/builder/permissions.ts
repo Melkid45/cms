@@ -56,6 +56,7 @@ export function clientProjectError(
     next.pages.length !== current.pages.length ||
     (next.customCss || "") !== (current.customCss || "") ||
     (next.fonts || "") !== (current.fonts || "") ||
+    !same(next.variantStyles, current.variantStyles) ||
     !same(next.style, current.style) ||
     !same(next.languages, current.languages) ||
     !same(next.seo, current.seo)
@@ -121,6 +122,7 @@ function allowedSection(next: Section, old: Section) {
   )
     return false;
   if (
+    next.blockStyles !== old.blockStyles ||
     next.variant !== old.variant ||
     next.hidden !== old.hidden ||
     next.tone !== old.tone

@@ -233,6 +233,9 @@ function Editor({ initial, project }: { initial?: CmsPage; project: Project }) {
           <>
             {isOwner && process.env.NODE_ENV === "development" && (
               <StyleEditorDialog
+                pageId={page.id}
+                onBlockSave={updateSection}
+                pageBusy={busy}
                 project={project}
                 sections={page.sections}
                 locale={page.locale}
