@@ -26,6 +26,10 @@ export interface ClientOrder {
   dueAt?: string;
   siteId?: string;
   createdAt: string;
+  register?: { country: string; number: string; name: string; address: string };
+  account?: boolean;
+  // The consultation, right after the order is confirmed.
+  onboarding?: string;
 }
 export interface Prices {
   currency: string;
@@ -142,17 +146,22 @@ export function OrderHeader({ right }: { right?: React.ReactNode }) {
 export function OrderFrame({
   children,
   right,
+  chat,
 }: {
   children: React.ReactNode;
   right?: React.ReactNode;
+  // Pressed to the bottom of the screen, like a messenger.
+  chat?: boolean;
 }) {
   return (
     <div
-      className="min-h-screen bg-[#f6f5f2] text-[#161616] print:bg-white"
+      className={`bg-[#f6f5f2] text-[#161616] print:bg-white ${chat ? "flex min-h-dvh flex-col" : "min-h-screen"}`}
       style={{ fontFamily: "var(--font-inter), Inter, sans-serif" }}
     >
       <OrderHeader right={right} />
-      <main className="mx-auto w-full max-w-3xl px-4 pt-4 pb-24 sm:px-6">
+      <main
+        className={`mx-auto w-full max-w-3xl px-4 pt-4 sm:px-6 ${chat ? "flex flex-1 flex-col justify-end" : "pb-24"}`}
+      >
         {children}
       </main>
     </div>

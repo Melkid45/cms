@@ -13,11 +13,12 @@ export async function serveMedia(siteId: string, id: string, request?: Request) 
   if (!/^[a-f0-9-]{36}$/.test(id) || !/^[a-z0-9]{1,40}$/.test(siteId))
     return new Response(null, { status: 404 });
   try {
-    const project = await readProject(siteId);
+    // The website's document can be many megabytes: reading it for every picture kept them all
+    // waiting. A file that is there is served at once; the document is only for the rest.
     // ?w=640: a resized copy for srcset (lib/builder/responsive-image.ts).
     const width = Number(new URL(request?.url || "http://x").searchParams.get("w"));
     if (MEDIA_WIDTHS.includes(width)) {
-      const data = await variant(siteId, id, width, project.media);
+      const data = await variant(siteId, id, width);
       if (!data) return new Response(null, { status: 404 });
       return new Response(new Uint8Array(data), {
         headers: {
@@ -27,12 +28,13 @@ export async function serveMedia(siteId: string, id: string, request?: Request) 
         },
       });
     }
-    const mime =
-      project.media.find((asset) => asset.url.endsWith(`/${id}`))?.mime ||
-      "image/webp";
-    const data = await readFile(
-      path.join(siteDirectory(siteId), "media", `${id}.${extension(mime)}`),
-    );
+    const file = (mime: string) =>
+      readFile(path.join(siteDirectory(siteId), "media", `${id}.${extension(mime)}`));
+    let mime = "image/webp";
+    const data = await file(mime).catch(async () => {
+      mime = (await readProject(siteId)).media.find((asset) => asset.url.endsWith(`/${id}`))?.mime || mime;
+      return file(mime);
+    });
     const headers: Record<string, string> = {
       "Content-Type": mime,
       "Cache-Control": "public,max-age=31536000,immutable",
@@ -72,12 +74,11 @@ function variant(
   siteId: string,
   id: string,
   width: number,
-  media: { url: string; mime: string }[],
 ) {
   const key = `${siteId}/${id}/${width}`;
   let job = making.get(key);
   if (!job) {
-    job = makeVariant(siteId, id, width, media);
+    job = makeVariant(siteId, id, width);
     making.set(key, job);
     // Keep finished jobs only briefly: the file cache or the CDN serves repeats.
     job.finally(() => setTimeout(() => making.delete(key), 60_000));
@@ -88,14 +89,13 @@ async function makeVariant(
   siteId: string,
   id: string,
   width: number,
-  media: { url: string; mime: string }[],
 ) {
   const folder = path.join(siteDirectory(siteId), "media");
   const cached = path.join(folder, "w", `${id}-${width}.webp`);
   try {
     return await readFile(cached);
   } catch {}
-  const asset = media.find(
+  const asset = (await readProject(siteId)).media.find(
     (m) => m.url.endsWith(`/${id}`) || m.url.endsWith(`/${id}.webp`),
   );
   if (!asset || asset.mime.startsWith("video/")) return null;

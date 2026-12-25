@@ -1,4 +1,5 @@
 import { errorResponse, StoreError } from "@/lib/builder/server";
+import { readRecording } from "@/lib/builder/voice";
 import { authorizeOnboarding } from "@/lib/builder/onboarding/store";
 import { transcribe } from "@/lib/builder/onboarding/actions";
 
@@ -13,24 +14,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (origin && new URL(origin).host !== (request.headers.get("host") || new URL(request.url).host))
       throw new StoreError("Invalid origin.", 403);
     const { record } = await authorizeOnboarding(request, id);
-    const reader = request.body?.getReader();
-    const chunks: Uint8Array[] = [];
-    let size = 0;
-    if (reader)
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        size += value.length;
-        if (size > 4 * 1024 * 1024) {
-          await reader.cancel();
-          throw new StoreError("The recording is too long (2 minutes at most).", 413);
-        }
-        chunks.push(value);
-      }
+    const audio = await readRecording(request);
     const language = new URL(request.url).searchParams.get("lang") || record.brief?.languages[0];
     const text = await transcribe(
       id,
-      Buffer.concat(chunks),
+      audio,
       language && /^[a-z]{2}$/.test(language) ? language : undefined,
     );
     return Response.json({ text }, { headers: { "Cache-Control": "no-store" } });

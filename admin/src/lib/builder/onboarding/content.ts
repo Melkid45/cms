@@ -8,11 +8,14 @@ import { newId } from "./store";
 // Generic bridge between library sections and AI: describes the editable texts of any
 // variant (fields + repeatable lists) and applies an AI answer back onto the section.
 // Images, links and videos are never written by AI.
+const PREVIEW_NOTICE = "Preview form. No data is sent.";
 const TEXT_TYPES = new Set(["heading", "textarea", "text"]);
 const isText = (field: Field | undefined, mode: "write" | "translate") =>
   !!field &&
   TEXT_TYPES.has(field.type) &&
-  (mode === "translate" || (field.role !== "Image description" && field.role !== "Placeholder"));
+  // The sample's own notice; the website never shows it (section-renderer.tsx).
+  field.value !== PREVIEW_NOTICE &&
+  (mode === "translate" || field.role !== "Image description");
 const repeaterKeys = (entry: Definition) =>
   new Set((entry.repeaters ?? []).flatMap((g) => g.items.flatMap((i) => i.fields)));
 const describe = (field: Field, example: string) =>
@@ -83,7 +86,15 @@ export function sectionTexts(section: Section, mode: "write" | "translate" = "tr
 }
 export type SectionAnswer = { values?: Record<string, unknown>; lists?: Record<string, unknown> };
 const clean = (value: unknown, max = 2000) =>
-  typeof value === "string" ? value.replace(/\r/g, "").trim().slice(0, max) : undefined;
+  typeof value === "string"
+    ? value
+        .replace(/\r/g, "")
+        // AI sometimes writes the line break as two characters and the year as a gap to fill.
+        .replace(/\\n/g, "\n")
+        .replace(/\[(current )?year\]/gi, String(new Date().getFullYear()))
+        .trim()
+        .slice(0, max)
+    : undefined;
 // Fields that belong to one list's own block in the template (e.g. a menu category's title
 // and note around its dishes): the fields of the largest container holding only this list.
 function nodeFields(node: TemplateNode): string[] {
@@ -132,9 +143,15 @@ export function applyAnswer(
 ): Section {
   const entry = definition(section.variant);
   if (!entry) return section;
+  const nothing = !answer || typeof answer !== "object";
   if (!answer || typeof answer !== "object") answer = {};
   const inLists = repeaterKeys(entry);
   const next: Section = { ...section, values: { ...section.values } };
+  // New drafts: a block without an answer is hidden, a text without one is empty, never the sample.
+  if (options.emptyMissing) {
+    if (nothing) next.hidden = true;
+    for (const field of entry.fields) if (!inLists.has(field.key) && isText(field, mode)) next.values[field.key] = "";
+  }
   for (const [key, value] of Object.entries(answer.values ?? {})) {
     const field = entry.fields.find((f) => f.key === key);
     const text = clean(value);
@@ -202,21 +219,42 @@ const listIsEmpty = (entry: Definition, items: CollectionItem[] | undefined) =>
   items.every((item) =>
     Object.entries(item.values).every(([key, value]) => !TEXT_TYPES.has(entry.fields.find((f) => f.key === key)?.type ?? "") || !value.trim()),
   );
+// The description field of an image field (same picture in the template).
+function altKey(entry: Definition, key: string) {
+  const find = (nodes: TemplateNode[]): string | undefined => {
+    for (const node of nodes) {
+      if (node.bindings?.src === key) return node.bindings.alt;
+      const found = find(node.children ?? []);
+      if (found) return found;
+    }
+  };
+  return find([...entry.nodes, ...(entry.repeaters ?? []).flatMap((g) => g.items.map((i) => i.node))]);
+}
 // Puts the client's photos into the image fields of the generated pages, in page order.
-export function placePhotos(sections: Section[], photos: string[], start = 0) {
+export type Photo = { url: string; alt: string };
+export function placePhotos(sections: Section[], photos: Photo[], start = 0, replace: (value: string, sample: string) => boolean = () => true) {
   if (!photos.length) return start;
   let n = start;
+  // The picture and its description, which must not stay the sample's.
+  const put = (entry: Definition, values: Record<string, string>, key: string) => {
+    const sample = entry.fields.find((f) => f.key === key)?.value ?? "";
+    if (!replace(values[key] ?? sample, sample)) return;
+    const photo = photos[n++ % photos.length];
+    values[key] = photo.url;
+    const alt = altKey(entry, key);
+    if (alt) values[alt] = photo.alt;
+  };
   for (const section of sections) {
     const entry = definition(section.variant);
     // Portraits (team, reviews) keep their pictures: a room photo is not a person.
     if (!entry || entry.family === "team" || entry.family === "testimonials") continue;
     const inLists = repeaterKeys(entry);
     for (const field of entry.fields)
-      if (field.type === "image" && !inLists.has(field.key)) section.values[field.key] = photos[n++ % photos.length];
+      if (field.type === "image" && !inLists.has(field.key)) put(entry, section.values, field.key);
     for (const group of entry.repeaters ?? [])
       for (const item of section.collections?.[group.id] ?? [])
         for (const key of group.items[item.template].fields)
-          if (entry.fields.find((f) => f.key === key)?.type === "image") item.values[key] = photos[n++ % photos.length];
+          if (entry.fields.find((f) => f.key === key)?.type === "image") put(entry, item.values, key);
   }
   return n;
 }

@@ -4,6 +4,7 @@
 import { Check } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import type { Project } from "@/lib/builder/types";
+import { ColorPaletteFields } from "./color-palette-fields";
 import {
   BUTTON_MOTIONS,
   BUTTON_SHAPES,
@@ -128,7 +129,9 @@ export function StylePresetFields({
                   // A preset sets colours, corners, spacing and button shape; the button look,
                   // heading size and width chosen below stay.
                   const next = lookFromPreset(preset);
-                  const { buttonColor, buttonStyle, buttonMotion, secondaryButtonStyle, secondaryButtonMotion, headingScale, containerWidth } = look.style;
+                  // The button colour of a palette leaves together with the palette.
+                  const buttonColor = look.style.palette ? undefined : look.style.buttonColor;
+                  const { buttonStyle, buttonMotion, secondaryButtonStyle, secondaryButtonMotion, headingScale, containerWidth } = look.style;
                   onChange(
                     { ...next, style: { ...next.style, ...defined({ buttonColor, buttonStyle, buttonMotion, secondaryButtonStyle, secondaryButtonMotion, headingScale, containerWidth }) } },
                     preset.fonts,
@@ -159,6 +162,7 @@ export function StylePresetFields({
           })}
         </div>
       </div>
+      <ColorPaletteFields look={look} onChange={onChange} />
       <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-5">
         {colors.map(([key, label]) => (
           <label key={key} className="grid gap-2 text-sm font-medium">

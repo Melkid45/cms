@@ -478,3 +478,90 @@
     .actions .button { width: 100%; }
   }
 }
+
+// hero-v80 Try on: the visitor types a business name and picks a niche; the website preview, its photo and the
+// colour of the whole block follow (behaviour: admin/src/components/builder/try-widget.ts).
+.hero.hero--try-on {
+  container-type: inline-size;
+  display: block;
+  height: auto;
+  padding-block: 0 24px;
+  .hero__try {
+    --try: #ffb98a;
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(28px, 4cqi, 64px);
+    min-height: clamp(520px, calc(100svh - var(--header-height, 88px) - 24px), 820px);
+    padding: clamp(24px, 4cqi, 64px);
+    padding-right: 0;
+    overflow: hidden;
+    border-radius: 32px;
+    background: var(--try);
+    color: #1a1a1a;
+    transition: background-color 0.7s ease;
+    &[data-active="1"] { --try: #f8b4c0; }
+    &[data-active="2"] { --try: #9dbcff; }
+    &[data-active="3"] { --try: #c3d98f; }
+    &[data-active="4"] { --try: #94e0c8; }
+  }
+  .hero__try-copy { display: grid; gap: 20px; justify-items: start; min-width: 0; }
+  .heading--display { font-size: clamp(42px, 5.6cqi, 84px); line-height: 0.96; letter-spacing: -0.04em; color: inherit; }
+  .hero__description { max-width: 440px; color: #1a1a1a; }
+  .hero__try-form { display: flex; gap: 6px; width: 100%; max-width: 500px; padding: 6px; border-radius: 999px; background: #fff; }
+  .hero__try-input { flex: 1; min-width: 0; min-height: 52px; padding: 0 20px; border: 0; border-radius: 999px; background: transparent; color: #1a1a1a; font: inherit; font-size: 17px; outline: 0; }
+  .hero__try-input::placeholder { color: #66665f; opacity: 1; }
+  .hero__try-form:focus-within { box-shadow: 0 0 0 3px #1a1a1a; }
+  .hero__try-button { flex: none; }
+  .hero__try-chips { display: flex; flex-wrap: wrap; gap: 8px; min-height: 40px; }
+  .hero__try-chip { min-height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: rgb(255 255 255 / 45%); color: #1a1a1a; font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; transition: background-color 0.2s; }
+  .hero__try-chip:hover { background: rgb(255 255 255 / 75%); }
+  .hero__try-chip[aria-pressed="true"] { background: #1a1a1a; color: #fff; }
+  .hero__try-chip:focus-visible { outline: 3px solid #1a1a1a; outline-offset: 2px; }
+
+  // The sample websites lie on each other; one is shown.
+  .hero__samples { position: relative; align-self: stretch; min-height: 420px; }
+  .hero__sample {
+    position: absolute;
+    inset: 0 0 0 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-end;
+    gap: 14px;
+    padding: 84px clamp(20px, 3cqi, 44px) clamp(24px, 3cqi, 44px);
+    overflow: hidden;
+    border-radius: 24px 0 0 24px;
+    background: #1a1a1a;
+    color: #fff;
+    opacity: 0;
+    transition: opacity 0.7s ease;
+    &::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgb(0 0 0 / 38%) 0, transparent 30%, transparent 38%, rgb(0 0 0 / 72%) 100%); }
+    > * { position: relative; z-index: 1; }
+    &.is-active, &:first-child:not(.is-ready) { opacity: 1; }
+  }
+  .hero__sample .hero__sample-image { position: absolute; z-index: 0; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; object-position: 78% 50%; }
+  .hero__sample-niche { display: none; }
+  .hero__sample-name { position: absolute; top: 26px; left: clamp(20px, 3cqi, 44px); right: clamp(20px, 3cqi, 44px); overflow: hidden; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; color: #fff; }
+  .hero__sample-title { max-width: 11em; font-size: clamp(30px, 4.2cqi, 60px); line-height: 1; letter-spacing: -0.03em; color: #fff; }
+  .hero__sample-text { max-width: 30em; font-size: 16px; line-height: 1.5; color: #fff; }
+  .hero__sample-button { display: inline-flex; align-items: center; min-height: 46px; padding: 0 22px; border-radius: 999px; background: var(--try); color: #1a1a1a; font-size: 15px; font-weight: 600; }
+
+  @container (max-width: 860px) {
+    .hero__try { grid-template-columns: minmax(0, 1fr); gap: 28px; min-height: 0; padding: 28px 16px 0; border-radius: 24px; }
+    .hero__try-form { flex-direction: column; padding: 0; background: transparent; gap: 10px; border-radius: 28px; }
+    .hero__try-form:focus-within { box-shadow: none; }
+    .hero__try-input { flex: none; width: 100%; background: #fff; }
+    .hero__try-input:focus { box-shadow: 0 0 0 3px #1a1a1a; }
+    .hero__try-button { width: 100%; }
+    // One row to swipe, up to the edges of the block.
+    .hero__try-chips { flex-wrap: nowrap; width: calc(100% + 32px); margin-inline: -16px; padding-inline: 16px; overflow-x: auto; scrollbar-width: none; }
+    .hero__try-chip { flex: none; }
+    .hero__samples { min-height: 400px; }
+    .hero__sample { border-radius: 20px 20px 0 0; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero.hero--try-on :is(.hero__try, .hero__sample) { transition: none; }
+}

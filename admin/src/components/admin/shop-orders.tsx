@@ -6,6 +6,8 @@ import { withSite } from "@/lib/builder/site-client";
 import { useProject } from "@/lib/builder/client";
 import type { ShopOrder, ShopStatus } from "@/lib/builder/shop";
 import { useAccess } from "@/components/admin/access-context";
+import { OrderWork } from "@/components/admin/order-work";
+import { flowCall, type FlowInfo } from "@/components/admin/order-steps";
 import { AdminPanel, SearchField, rowLine, Segmented, subPanel } from "@/components/admin/admin-panel";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -188,6 +190,11 @@ function Details({ order, zone, busy, onNote, onDelete }: { order: ShopOrder; zo
             </Line>
           )}
           {order.consents.length > 0 && <Line name="Ticked">{order.consents.join(" · ")}</Line>}
+          {order.flow?.messages?.some((m) => m.state === "failed") && (
+            <Line name="Messages">
+              <span className="text-amber-700">Not every message to the buyer was sent. Send it by WhatsApp.</span>
+            </Line>
+          )}
           <Line name="History">
             {order.history.map((h, index) => (
               <span key={index} className="block">
@@ -220,7 +227,12 @@ export function ShopOrdersScreen() {
   const [tab, setTab] = useState<Tab | null>(null);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState("");
-  const zone = project?.website?.timeZone || "UTC";
+  const [flow, setFlow] = useState<FlowInfo | null>(null);
+  useEffect(() => {
+    // Without the order flow the screen works as a plain list.
+    flowCall<FlowInfo>().then(setFlow, () => {});
+  }, []);
+  const zone = project?.website?.timeZone && project.website.timeZone !== "UTC" ? project.website.timeZone : "Europe/Riga";
 
   const call = useCallback(async <T,>(method?: string, body?: unknown): Promise<T> => {
     const response = await fetch(withSite("/api/builder/shop-orders"), {
@@ -328,7 +340,7 @@ export function ShopOrdersScreen() {
                     </span>
                   </span>
                 </button>
-                <div className="flex items-center gap-3 max-sm:w-full max-sm:pl-[4.5rem]">
+                <div className="flex items-center gap-x-3 gap-y-2 max-sm:w-full max-sm:flex-wrap max-sm:pl-[4.5rem]">
                   <span className="text-lg font-semibold whitespace-nowrap tabular-nums sm:mr-3">{money(order.total ?? order.subtotal, order.currency)}</span>
                   <span className="max-sm:ml-auto">
                     <StatusMenu order={order} disabled={busy === order.id} onChange={(status) => void patch(order, { status }).then((ok) => ok && setOpen(order.id))} />
@@ -338,6 +350,9 @@ export function ShopOrdersScreen() {
                   </button>
                 </div>
               </div>
+              {expanded && flow?.settings.on && (
+                <OrderWork order={order} info={flow} onError={setError} onChange={(next) => setOrders((all) => all && all.map((o) => (o.id === next.id ? next : o)))} />
+              )}
               {expanded && <Details order={order} zone={zone} busy={busy === order.id} onNote={(note) => patch(order, { note })} onDelete={isOwner ? () => void remove(order) : undefined} />}
             </li>
           );

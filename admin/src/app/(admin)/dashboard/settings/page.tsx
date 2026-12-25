@@ -15,7 +15,6 @@ import {
 } from "lucide-react";
 import { AdminPanel } from "@/components/admin/admin-panel";
 import { ChangeRequests } from "@/components/admin/change-requests";
-import { Card, CardContent } from "@/components/ui/card";
 import { currentUser } from "@/lib/builder/current-user";
 
 interface SettingsItem {
@@ -96,7 +95,7 @@ const settings = [
 // Custom domain: every role that can open the website (client, designer, super admin).
 const domainSettings: SettingsItem = {
   title: "Domain",
-  text: "Open the website on your own domain, e.g. zcena.com, with HTTPS",
+  text: "Open the website on your own domain, with HTTPS",
   icon: Globe2,
   href: "/dashboard/settings/domain",
 };
@@ -144,21 +143,15 @@ export default async function SettingsPage() {
     >
       <div className="grid gap-3 md:grid-cols-2">
         {visible.map(({ title, text, icon: Icon, href }) => (
-          <Link href={href} key={title}>
-            <Card className="group shadow-none transition-colors hover:border-black">
-              <CardContent className="flex items-center gap-4 p-5">
-                <span className="grid size-10 place-items-center rounded-md bg-neutral-100">
-                  <Icon className="size-4" />
-                </span>
-                <span className="flex-1">
-                  <span className="block text-sm font-medium">{title}</span>
-                  <span className="mt-1 block text-xs text-neutral-400">
-                    {text}
-                  </span>
-                </span>
-                <ArrowRight className="size-4 text-neutral-300 group-hover:text-black" />
-              </CardContent>
-            </Card>
+          <Link href={href} key={title} className="flex items-center gap-4 rounded-2xl bg-[#f5f5f5] p-5 text-black transition-colors hover:bg-[#efefef]">
+            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#fff]">
+              <Icon className="size-5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-base font-semibold">{title}</span>
+              <span className="mt-0.5 block text-sm text-neutral-600">{text}</span>
+            </span>
+            <ArrowRight className="size-5 shrink-0" />
           </Link>
         ))}
       </div>

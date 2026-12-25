@@ -8,6 +8,11 @@ export const ownerIdentity = (): Identity => ({
   version: 1,
 });
 const sessionLifetime = 12 * 60 * 60;
+// Clients and staff in the phone app: a courier does not sign in every morning. A new password,
+// stopping or deleting the account still ends the session at once (version).
+const appLifetime = 30 * 24 * 60 * 60;
+export const sessionSeconds = (request: Request, identity: Identity) =>
+  identity.role === "client" && /\bHarbstoneApp\//.test(request.headers.get("user-agent") || "") ? appLifetime : sessionLifetime;
 export function authConfigured() {
   return !!(
     process.env.CMS_ADMIN_EMAIL &&
@@ -52,6 +57,7 @@ function key() {
 export function createSession(
   now = Date.now(),
   identity: Identity = ownerIdentity(),
+  seconds = sessionLifetime,
 ) {
   if (!key()) throw new Error("Authentication is not configured.");
   // Access scopes are always read fresh from account storage, never from the cookie.
@@ -63,7 +69,7 @@ export function createSession(
       name,
       role,
       version,
-      exp: Math.floor(now / 1000) + sessionLifetime,
+      exp: Math.floor(now / 1000) + seconds,
     }),
   ).toString("base64url");
   return `${payload}.${createHmac("sha256", key()).update(payload).digest("base64url")}`;
@@ -93,7 +99,7 @@ export function sessionIdentity(
     const valid =
       typeof value.exp === "number" &&
       value.exp > now / 1000 &&
-      value.exp <= now / 1000 + sessionLifetime + 1;
+      value.exp <= now / 1000 + (value.role === "client" ? appLifetime : sessionLifetime) + 1;
     if (!valid) return null;
     // Existing owner sessions remain valid; client identities always carry a version.
     if (

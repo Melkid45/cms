@@ -227,7 +227,7 @@ export function ClientQuickView({
   }, [onClose]);
 
   return createPortal(
-    <div className="fixed inset-0 z-40 grid place-items-center bg-black/30 sm:p-6" onClick={onClose}>
+    <div className="fixed inset-0 z-40 grid grid-cols-[minmax(0,1fr)] place-items-center bg-black/30 sm:p-6" onClick={onClose}>
       <div
         role="region"
         aria-label={`Client ${company.name}`}

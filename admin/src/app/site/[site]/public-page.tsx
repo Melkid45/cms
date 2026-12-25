@@ -99,6 +99,14 @@ export async function redirectFor(key: string, path: string) {
   return target && (await siteAddress(found.site, found.project, await headers())).link(target);
 }
 
+function letterIcon(name: string, color: string) {
+  const letter = (/[\p{L}\d]/u.exec(name)?.[0] ?? "").toUpperCase();
+  const fill = /^#[0-9a-f]{3,8}$/i.test(color) ? color : "#15171c";
+  return `data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="${fill}"/><text x="32" y="45" font-family="Arial,sans-serif" font-size="38" font-weight="700" text-anchor="middle" fill="#fff">${letter}</text></svg>`,
+  )}`;
+}
+
 export async function publicMetadata(
   key: string,
   lang: string | null,
@@ -134,9 +142,10 @@ export async function publicMetadata(
     title: { absolute: page.seo.title || page.title },
     description: page.seo.description,
     keywords: page.seo.keywords,
-    ...(project.brand.favicon
-      ? { icons: { icon: project.brand.favicon, apple: project.brand.favicon } }
-      : {}),
+    // Never the icon of the CMS: without an own one, the first letter of the name.
+    icons: project.brand.favicon
+      ? { icon: project.brand.favicon, apple: project.brand.favicon }
+      : { icon: letterIcon(project.brand.name, project.brand.primary) },
     alternates: {
       canonical: page.seo.canonical || absolute(pageHref(project, site.key, page)),
       ...(alternates.length > 1

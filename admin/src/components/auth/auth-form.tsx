@@ -63,7 +63,7 @@ export function AuthForm({ mode }: AuthFormProps) {
           name="email"
           type="email"
           autoComplete="email"
-          placeholder="name@company.ru"
+          placeholder="name@company.com"
           required
           className="h-11"
         />
@@ -78,7 +78,7 @@ export function AuthForm({ mode }: AuthFormProps) {
             name="password"
             type={showPassword ? "text" : "password"}
             autoComplete={isRegister ? "new-password" : "current-password"}
-            placeholder="At least 8 characters"
+            placeholder={isRegister ? "At least 8 characters" : undefined}
             minLength={8}
             required
             className="h-11 pr-11"

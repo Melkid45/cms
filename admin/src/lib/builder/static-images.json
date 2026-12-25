@@ -408,5 +408,87 @@
    480,
    640
   ]
+ },
+ "/images/try/bakery.jpg": {
+  "width": 1600,
+  "height": 900,
+  "widths": [
+   320,
+   480,
+   640,
+   828,
+   1080
+  ]
+ },
+ "/images/try/builder.jpg": {
+  "width": 1600,
+  "height": 900,
+  "widths": [
+   320,
+   480,
+   640,
+   828,
+   1080
+  ]
+ },
+ "/images/try/clinic.jpg": {
+  "width": 1600,
+  "height": 900,
+  "widths": [
+   320,
+   480,
+   640,
+   828,
+   1080
+  ]
+ },
+ "/images/try/salon.jpg": {
+  "width": 1600,
+  "height": 900,
+  "widths": [
+   320,
+   480,
+   640,
+   828,
+   1080
+  ]
+ },
+ "/images/try/screen-1.jpg": {
+  "width": 780,
+  "height": 1400,
+  "widths": [
+   320,
+   480,
+   640
+  ]
+ },
+ "/images/try/screen-2.jpg": {
+  "width": 780,
+  "height": 1400,
+  "widths": [
+   320,
+   480,
+   640
+  ]
+ },
+ "/images/try/screen-3.jpg": {
+  "width": 780,
+  "height": 1400,
+  "widths": [
+   320,
+   480,
+   640
+  ]
+ },
+ "/images/try/shop.jpg": {
+  "width": 1600,
+  "height": 900,
+  "widths": [
+   320,
+   480,
+   640,
+   828,
+   1080
+  ]
  }
 }

@@ -5,6 +5,7 @@ import {
   localRequest,
   ownerIdentity,
   sessionCookie,
+  sessionSeconds,
 } from "@/lib/builder/auth";
 import { accountLogin } from "@/lib/builder/accounts";
 import {
@@ -42,10 +43,11 @@ export async function POST(request: Request) {
       ? ownerIdentity()
       : await accountLogin(email, password);
     if (!identity) throw new StoreError("Incorrect email or password.", 401);
+    const seconds = sessionSeconds(request, identity);
     const headers = new Headers({ "Cache-Control": "no-store" });
     headers.append(
       "Set-Cookie",
-      sessionCookie(request, createSession(Date.now(), identity), 43200),
+      sessionCookie(request, createSession(Date.now(), identity, seconds), seconds),
     );
     // The owner starts in studio mode (all clients), not inside a remembered website.
     if (identity.role === "super-admin")

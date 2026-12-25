@@ -7,6 +7,7 @@
 // Works only on public pages of a website that has a published checkout page.
 // With the website setting "Instant checkout popup" (store.checkout = "popup") there is no cart:
 // order buttons open checkout-popup.ts for that one product and no header cart link is added.
+import { accountText, claimOrder } from "./claim-order";
 import { uiText } from "@/lib/builder/i18n";
 import { mountDeliveryPicker, type DeliveryPicker } from "./delivery-picker";
 import { closeCheckoutPopup, openCheckoutPopup, popupItem } from "./checkout-popup";
@@ -404,7 +405,27 @@ export function mountCartWidgets(
           write([]);
           window.dispatchEvent(new CustomEvent("cms:track", { detail: { e: "order" } }));
           status!.textContent = result.message;
+          const line = (tag: "a" | "span", text: string, href = "") => {
+            const node = document.createElement(tag);
+            if (href) (node as HTMLAnchorElement).href = href;
+            node.textContent = text;
+            node.style.cssText = `display:block;margin-top:8px${href ? ";font-weight:600;text-decoration:underline" : ""}`;
+            status!.append(node);
+          };
+          if (result.link) line("a", result.linkText, result.link);
           fields.forEach((f) => (f.value = ""));
+          // The website has buyer accounts (contact-v25, v26): the order goes into one.
+          if (el.querySelector("[data-account], [data-cabinet]") && result.claim) {
+            const claimed = await claimOrder(siteId, result.claim);
+            const say = accountText(options.locale);
+            const cabinet = el.querySelector<HTMLAnchorElement>(".contact__acc-cabinet")?.getAttribute("href");
+            if (claimed === "created") line("span", say.created);
+            if ((claimed === "created" || claimed === "linked") && cabinet) line("a", say.open, `${cabinet}#order-${result.number}`);
+            if (claimed === "signin") {
+              line("span", say.signin);
+              if (el.querySelector("[data-account]")) line("a", say.enter, "#account");
+            }
+          }
         } catch (error) {
           if (!signal.aborted) status!.textContent = error instanceof Error ? error.message : t.failed;
         } finally {

@@ -28,6 +28,7 @@ const extraHosts = [
 // Public API used by website pages (forms, shop, booking, media, CSS, analytics, OG images).
 // Everything else under /api (the admin API) does not exist on a client domain.
 const PUBLIC_API = [
+  "/api/chat",
   "/api/forms",
   "/api/shop/",
   "/api/booking",

@@ -56,7 +56,10 @@ export function VoiceButton({
   disabled,
   className,
   lang = "en",
+  main,
 }: {
+  // Dark and full height: speaking is the first choice.
+  main?: boolean;
   lang?: keyof typeof TEXT;
   // Uploads the WAV and returns the transcript.
   send: (wav: Blob) => Promise<string>;
@@ -123,10 +126,12 @@ export function VoiceButton({
         disabled={disabled || state === "working"}
         onClick={() => (state === "recording" ? recorder.current?.stop() : start())}
         className={cn(
-          "inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-sm font-medium transition-shadow disabled:opacity-50",
+          "inline-flex h-11 items-center gap-2 rounded-full px-4 text-sm font-medium transition-shadow disabled:opacity-50",
           state === "recording"
             ? "bg-red-600 text-white"
-            : "bg-neutral-100 text-neutral-800 hover:bg-neutral-200",
+            : main
+              ? "bg-[#1d1d1b] text-white hover:shadow-[0_2px_10px_rgba(0,0,0,0.2)]"
+              : "bg-neutral-100 text-neutral-800 hover:bg-neutral-200",
         )}
         aria-label={state === "recording" ? "Stop recording" : "Answer by voice"}
       >

@@ -7,12 +7,16 @@ import {
   scrypt,
   timingSafeEqual,
 } from "node:crypto";
+import sharp from "sharp";
 import { withDoc } from "./doc-store";
+import { orderCode, orderLinkBase, orderStatus, readFlow, withProducts } from "./order-flow";
+import { dueText, flowText } from "./order-flow-shared";
 import { readProject, StoreError } from "./server";
 import { definition } from "./catalog";
 import { collectionItems } from "./collections";
+import { readRegistry } from "./sites";
 import type { Project } from "./types";
-import { listShopOrders, type ShopOrder } from "./shop";
+import { changeShopOrder, listShopOrders, type ShopOrder } from "./shop";
 
 // Customer accounts of a shop website (the buyers, not the CMS team). One document per
 // website: `customers:{siteId}` with its own random signing secret, so a customer session
@@ -25,8 +29,11 @@ export interface Customer {
   surname: string;
   phone: string;
   salt: string;
+  // "" = made by itself with the first order: no password yet, sign-in is not possible until one is set.
   hash: string;
   createdAt: string;
+  // Version of the profile photo (the picture is in its own document).
+  photo?: number;
   // Demo account of a preview website (seeded by its build script).
   demo?: boolean;
 }
@@ -64,6 +71,8 @@ export const publicCustomer = (u: Customer) => ({
   surname: u.surname,
   phone: u.phone,
   demo: !!u.demo,
+  hasPassword: !!u.hash,
+  photo: u.photo ?? 0,
 });
 
 // Per-IP limits (hashed with the store secret), e.g. 10 sign-ins per 15 minutes.
@@ -161,7 +170,7 @@ export async function signInCustomer(
   );
   // Hash anyway, so unknown logins take as long as wrong passwords.
   const hash = await hashPassword(password, user?.salt || "no-user-salt");
-  if (!user || !sameText(hash, user.hash))
+  if (!user?.hash || !sameText(hash, user.hash))
     throw new StoreError("Wrong login or password.", 401);
   return { user, cookie: await session(siteId, user.id) };
 }
@@ -187,17 +196,37 @@ export async function changeCustomerPassword(
 ) {
   const user = await withDoc(docId(siteId), empty, (d) => d.users.find((u) => u.id === userId) || null, false);
   if (!user) throw new StoreError("Please sign in again.", 401);
-  if (!sameText(await hashPassword(current, user.salt), user.hash))
+  if (user.hash && !sameText(await hashPassword(current, user.salt), user.hash))
     throw new StoreError("The current password is wrong.", 403);
   const salt = randomBytes(16).toString("base64url");
   const hash = await hashPassword(next, salt);
   await withDoc(docId(siteId), empty, (data) => {
     const u = data.users.find((x) => x.id === userId);
     if (!u) throw new StoreError("Please sign in again.", 401);
+    if (u.hash !== user.hash) throw new StoreError("The password was just changed. Try again.", 409);
     u.salt = salt;
     u.hash = hash;
   });
 }
+// Profile photo: a small square picture in a document of its own, shown only to its owner.
+const photoDoc = (siteId: string, userId: string) => `customer-photo:${siteId}:${userId}`;
+export async function setCustomerPhoto(siteId: string, userId: string, picture: string) {
+  let data: string;
+  try {
+    data = (await sharp(Buffer.from(picture.slice(picture.indexOf(",") + 1), "base64"), { limitInputPixels: 4e6 }).rotate().resize(352, 352, { fit: "cover" }).webp({ quality: 80 }).toBuffer()).toString("base64");
+  } catch {
+    throw new StoreError("This picture cannot be used. Try another one.");
+  }
+  await withDoc(photoDoc(siteId, userId), () => ({ data: "" }), (doc) => { doc.data = data; });
+  return withDoc(docId(siteId), empty, (d) => {
+    const u = d.users.find((x) => x.id === userId);
+    if (!u) throw new StoreError("Please sign in again.", 401);
+    u.photo = (u.photo ?? 0) + 1;
+    return u;
+  });
+}
+export const customerPhoto = (siteId: string, userId: string) =>
+  withDoc(photoDoc(siteId, userId), () => ({ data: "" }), (doc) => Buffer.from(doc.data, "base64"), false);
 // Creates or resets a demo account (build scripts of preview websites only).
 export async function seedDemoCustomer(
   siteId: string,
@@ -231,29 +260,94 @@ function itemImage(project: Project, item: ShopOrder["items"][number]) {
   const field = def.fields.find((f) => f.type === "image" && section.values[f.key]);
   return field ? String(section.values[field.key]) : "";
 }
-// What a buyer may see of an order (no internal note, no e-mail delivery state).
-export const customerOrder = (o: ShopOrder, project?: Project) => ({
-  number: o.number,
-  createdAt: o.createdAt,
-  status: o.status,
-  history: o.history,
-  currency: o.currency,
-  items: o.items.map((i) => ({ name: i.name, options: i.options, qty: i.qty, unitPrice: i.unitPrice, total: i.total, kind: i.kind, image: project ? itemImage(project, i) : "" })),
-  subtotal: o.subtotal,
-  total: o.total ?? o.subtotal,
-  delivery: o.delivery,
-  customer: o.customer,
-  comment: o.comment,
-});
-export async function customerOrders(siteId: string, email: string) {
-  const key = normEmail(email);
+// What a buyer may see of their orders (no internal note, no e-mail delivery state). With the order
+// page switched on: its steps, date, documents and messages.
+async function buyerView(siteId: string, orders: ShopOrder[], { locale = "", headers }: Ask) {
+  if (!orders.length) return [];
+  const settings = await readFlow(siteId);
   const project = await readProject(siteId);
-  return (await listShopOrders(siteId))
-    .filter((o) => normEmail(o.customer.email || "") === key)
-    .map((o) => customerOrder(o, project));
+  const site = (await readRegistry()).sites.find((s) => s.id === siteId);
+  const base = settings.on && site ? await orderLinkBase(site, headers).catch(() => "") : "";
+  return (await withProducts(siteId, orders, locale || undefined)).map((o) => {
+    const lang = locale || o.locale;
+    const flow = settings.on && o.flow ? orderStatus({ order: { ...o, locale: lang }, settings }) : null;
+    const link = base && o.flow ? base + orderCode(o) : "";
+    const t = flowText(lang);
+    return {
+      number: o.number,
+      createdAt: o.createdAt,
+      status: o.status,
+      history: o.history,
+      currency: o.currency,
+      items: o.items.map((i) => ({ name: i.name, options: i.options, qty: i.qty, unitPrice: i.unitPrice, total: i.total, kind: i.kind, image: i.image || itemImage(project, i), specs: i.specs ?? [] })),
+      subtotal: o.subtotal,
+      total: o.total ?? o.subtotal,
+      delivery: o.delivery,
+      customer: o.customer,
+      comment: o.comment,
+      ...(flow
+        ? {
+            flow: {
+              steps: flow.steps,
+              due: flow.due ? dueText(flow.due, lang) : "",
+              messages: flow.messages,
+              follow: link && flow.courier ? { url: link, text: t.where } : null,
+              docs: link
+                ? [
+                    ...(flow.warranty ? [{ kind: "warranty", url: `${link}/warranty`, name: t.warranty, note: t.open }] : []),
+                    ...(flow.invoice ? [{ kind: "invoice", url: `${link}/invoice`, name: t.invoice, note: t.open }] : []),
+                  ]
+                : [],
+            },
+          }
+        : {}),
+    };
+  });
+}
+type Ask = { locale?: string; headers: Headers };
+// An order belongs to the account it was linked to (claimOrder), never to whoever types its e-mail:
+// e-mails are not confirmed. Orders from before the links go by e-mail, but only to an account that
+// already existed then.
+const owns = (u: Customer, o: ShopOrder) =>
+  o.customerId === undefined
+    ? normEmail(o.customer.email || "") === u.email && (!!u.demo || u.createdAt <= o.createdAt)
+    : o.customerId === u.id;
+export async function customerOrders(siteId: string, user: Customer, ask: Ask) {
+  return buyerView(siteId, (await listShopOrders(siteId)).filter((o) => owns(user, o)), ask);
+}
+// Links an order to an account. The code ({number}-{key}) is known only to whoever placed the order
+// or got its link from the shop. Signed in: the order goes to that account. Not signed in: an account
+// without a password is made from the order; when its e-mail already has one, the buyer must sign in.
+const CLAIM_DAYS = 30;
+export async function claimOrder(siteId: string, code: string, user: Customer | null) {
+  const [, number, key] = /^(\d{1,9})-([\w-]{22})$/.exec(code) ?? [];
+  const order = key && (await listShopOrders(siteId)).find((o) => o.number === Number(number));
+  if (!order || !order.flow?.key || !sameText(order.flow.key, key)) throw new StoreError("Order not found.", 404);
+  if (order.customerId) return { state: user?.id === order.customerId ? ("linked" as const) : ("taken" as const) };
+  let made: Customer | null = null;
+  if (!user) {
+    const email = normEmail(order.customer.email || "");
+    if (!email || Date.now() - Date.parse(order.createdAt) > CLAIM_DAYS * 864e5) return { state: "none" as const };
+    made = await withDoc(docId(siteId), empty, (data) => {
+      if (data.users.some((u) => u.email === email) || data.users.length >= 20000) return null;
+      const [name, ...rest] = order.customer.name.trim().split(/\s+/);
+      const u: Customer = { id: randomUUID(), email, name: name || "", surname: rest.join(" "), phone: order.customer.phone.trim(), salt: "", hash: "", createdAt: new Date().toISOString() };
+      data.users.push(u);
+      return u;
+    });
+    if (!made) return { state: "signin" as const };
+  }
+  const owner = (user ?? made)!;
+  let linked = false;
+  await changeShopOrder(siteId, order.id, null, (o) => {
+    linked = !o.customerId || o.customerId === owner.id;
+    if (linked) o.customerId = owner.id;
+  });
+  if (!linked) return { state: "taken" as const };
+  return made ? { state: "created" as const, user: made, cookie: await session(siteId, made.id) } : { state: "linked" as const };
 }
 // Guest lookup: the order number plus the e-mail or the phone of that order.
-export async function findGuestOrder(siteId: string, number: number, contact: string) {
+export async function findGuestOrder(siteId: string, number: number, contact: string, ask: Ask) {
   const order = (await listShopOrders(siteId)).find((o) => o.number === number);
   const c = contact.trim();
   const ok =
@@ -263,5 +357,8 @@ export async function findGuestOrder(siteId: string, number: number, contact: st
       : digits(c).length >= 6 && digits(order.customer.phone).endsWith(digits(c)));
   if (!order || !ok)
     throw new StoreError("Order not found — check the number and the e-mail or phone.", 404);
-  return customerOrder(order, await readProject(siteId));
+  // Number and phone are easy to know: the personal link is not given out here.
+  const [view] = await buyerView(siteId, [order], ask);
+  if (view.flow) Object.assign(view.flow, { follow: null, docs: [] });
+  return view;
 }

@@ -7,6 +7,7 @@ import "@splidejs/splide/css/core";
 import { mountSiteWidgets } from "./site-widgets";
 import { mountShopWidgets } from "./shop-widgets";
 import { mountMapWidgets } from "./map-widgets";
+import { mountTryWidgets } from "./try-widget";
 import { mountCartWidgets, type CartLook } from "./cart-widgets";
 import { StoreCart } from "./store-cart";
 import type { canvasRootProps } from "./site-canvas-markup";
@@ -395,6 +396,7 @@ export function useSiteRuntime(
     );
     const unmountShopWidgets = mountShopWidgets(el, signal);
     const unmountMapWidgets = mountMapWidgets(el, signal);
+    const unmountTry = mountTryWidgets(el, signal, { editing: el.dataset.selectSections === "true" });
     const unmountAccount = mountAccountWidgets(el, signal, { siteId, locale: lang, editing: el.dataset.selectSections === "true" });
     // Online booking widget (contact-v60).
     const unmountBooking = mountBookingWidgets(el, signal, { siteId, pageId, locale: lang, editing: el.dataset.selectSections === "true" });
@@ -517,6 +519,7 @@ export function useSiteRuntime(
       unmountWidgets();
       unmountShopWidgets();
       unmountMapWidgets();
+      unmountTry();
       unmountAccount();
       unmountBooking();
       unmountCart();

@@ -1,6 +1,10 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
+import { after } from "next/server";
+import type { Identity } from "./access";
 import { withDoc } from "./doc-store";
+import type { StaffArea } from "./staff-areas";
+import { pushOwner, pushSite } from "./push";
 import { legacySiteId } from "./server";
 import { mailConnection } from "./smtp";
 export type NotificationKind =
@@ -13,6 +17,7 @@ export type NotificationKind =
   | "seo-plan"
   | "pack-request"
   // CRM events of one website (enquiry, shop order, task due): see siteId.
+  | "client-company"
   | "crm-enquiry"
   | "crm-order"
   | "crm-task"
@@ -32,6 +37,14 @@ export interface Notification {
   readBy?: string[];
   read: boolean;
 }
+// Which staff of the website sees it; kinds without an area are for the client only.
+const AREA_OF: Partial<Record<NotificationKind, StaffArea>> = {
+  "crm-enquiry": "messages",
+  "crm-order": "orders",
+  "crm-booking": "orders",
+  "crm-task": "customers",
+};
+type Viewer = Pick<Identity, "role" | "id" | "areas">;
 type Store = { items: Notification[] };
 const store = <T>(fn: (data: Store) => T, write = true) =>
   withDoc<Store, T>("notifications", () => ({ items: [] }), fn, write);
@@ -50,6 +63,7 @@ export async function notifyTeam(
     data.items.unshift(item);
     data.items = data.items.slice(0, 500);
   });
+  await pushOwner({ title: item.title, text: item.text, href: item.href || "/dashboard" });
   const owner = process.env.CMS_ADMIN_EMAIL;
   if (owner) {
     let connection: Awaited<ReturnType<typeof mailConnection>> = null;
@@ -76,6 +90,8 @@ export async function notifySite(
   input: Omit<Notification, "id" | "at" | "read" | "designerId" | "readBy"> & {
     siteId: string;
   },
+  // The chat sends every message to the phones itself.
+  phones = true,
 ) {
   const item: Notification = {
     ...input,
@@ -88,21 +104,24 @@ export async function notifySite(
     data.items.unshift(item);
     data.items = data.items.slice(0, 500);
   });
+  if (phones) after(() => pushSite(input.siteId, { title: item.title, text: item.text, href: item.href || "/dashboard" }, AREA_OF[input.kind]));
   return item;
 }
 // sites: websites the viewer may open (needed for clients).
 const visible = (
   item: Notification,
-  viewer: { role: string; id: string },
+  viewer: Viewer,
   sites: string[],
 ) =>
   item.siteId
     ? viewer.role === "super-admin" ||
-      (viewer.role === "client" && sites.includes(item.siteId))
+      (viewer.role === "client" &&
+        sites.includes(item.siteId) &&
+        (!viewer.areas || (!!AREA_OF[item.kind] && viewer.areas.includes(AREA_OF[item.kind]!))))
     : viewer.role === "super-admin" ||
       (viewer.role === "designer" && item.designerId === viewer.id);
 export const listNotifications = (
-  viewer: { role: string; id: string },
+  viewer: Viewer,
   sites: string[] = [],
 ) =>
   store(
@@ -117,7 +136,7 @@ export const listNotifications = (
     false,
   );
 export const markNotifications = (
-  viewer: { role: string; id: string },
+  viewer: Viewer,
   ids: string[] | "all",
   sites: string[] = [],
 ) =>

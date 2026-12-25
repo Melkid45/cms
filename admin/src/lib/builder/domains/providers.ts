@@ -45,12 +45,14 @@ const envRouting = (): Routing => ({
 
 // Vercel's usual nameservers; the vercel provider reads the domain's own from the API.
 export const DEFAULT_NAMESERVERS = ["ns1.vercel-dns.com", "ns2.vercel-dns.com"];
+export const ownServer = () => !!process.env.HOSTING_A_RECORD?.trim();
 const envNameservers = () => {
   const list = (process.env.HOSTING_NAMESERVERS || "")
     .split(",")
     .map((ns) => ns.trim().toLowerCase().replace(/\.$/, ""))
     .filter(Boolean);
-  return list.length ? list : DEFAULT_NAMESERVERS;
+  // An own server (HOSTING_A_RECORD) runs no DNS: the client adds the records by hand.
+  return list.length ? list : ownServer() ? [] : DEFAULT_NAMESERVERS;
 };
 const local: HostingProvider = {
   id: "local",

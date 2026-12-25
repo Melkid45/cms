@@ -32,13 +32,14 @@ function loadWidget(api: string) {
   return script;
 }
 
-export function useAiPhotos() {
+export function useAiPhotos(enabled = true) {
   const [api, setApi] = useState<string | null>(null);
   useEffect(() => {
+    if (!enabled) return;
     catalogFetch<{ enabled: boolean; api: string }>("/api/builder/gat")
       .then((d) => setApi(d.enabled ? d.api : ""))
       .catch(() => setApi(""));
-  }, []);
+  }, [enabled]);
   return api;
 }
 

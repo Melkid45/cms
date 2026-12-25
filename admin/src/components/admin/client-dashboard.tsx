@@ -6,12 +6,22 @@ import { useProject } from "@/lib/builder/client";
 import { withSite } from "@/lib/builder/site-client";
 import type { AnalyticsReport } from "@/lib/builder/analytics";
 import type { Submission } from "@/lib/builder/submissions";
+import type { Step } from "@/lib/builder/onboarding/shared";
+import { Button } from "@/components/ui/button";
+import { useWorkspace } from "./site-context";
 import { FinanceCard } from "./finance-card";
 import { Segmented } from "./admin-panel";
 import { cn } from "@/lib/utils";
 import { DayChart } from "./analytics/analytics-dashboard";
 // The client's first screen (Vova, 2026-12-23): visits of the website and the latest enquiries, nothing else.
 const card = "rounded-[20px] bg-white p-5";
+// What the client does next while the website is being made.
+const nextStep: Partial<Record<Step, [title: string, text: string, button: string]>> = {
+  consultation: ["Tell us about your business", "A few short questions, by text or voice. We build the first version of your website from your answers.", "Answer the questions"],
+  draft: ["Your website is being built", "The first version is made from your answers.", "Open"],
+  review: ["The first version is ready", "Look through the pages and write what to change on any block.", "Look at my website"],
+  translation: ["Your pages are approved", "Next come the other languages, then publishing.", "Continue"],
+};
 
 async function load<T>(url: string): Promise<T> {
   const response = await fetch(withSite(url), { cache: "no-store" });
@@ -34,6 +44,19 @@ function person(item: Submission) {
 
 export function ClientDashboard() {
   const { project } = useProject();
+  const siteId = useWorkspace()?.site?.id;
+  // undefined while loading, null when there is nothing left to do.
+  const [making, setMaking] = useState<{ id: string; step: Step } | null>();
+  useEffect(() => {
+    let live = true;
+    load<{ id: string; siteId: string; step: Step }[]>("/api/builder/onboarding").then(
+      (rows) => live && setMaking(rows.find((row) => row.siteId === siteId && row.step !== "live") ?? null),
+      () => live && setMaking(null),
+    );
+    return () => {
+      live = false;
+    };
+  }, [siteId]);
   const [report, setReport] = useState<AnalyticsReport | null>(null);
   const [enquiries, setEnquiries] = useState<Submission[] | null>(null);
   const [error, setError] = useState("");
@@ -57,10 +80,26 @@ export function ClientDashboard() {
   const sources = report?.sources.slice(0, 5) || [];
   const all = Math.max(1, report?.sources.reduce((total, s) => total + s.value, 0) || 0);
   const fresh = enquiries?.filter((i) => !i.read).length || 0;
+  const step = making && nextStep[making.step];
+  // No website yet: zeros would only confuse.
+  const empty = !!step && !sum(30) && !enquiries?.length;
+  if (making === undefined) return null;
   return (
     <div className="space-y-5">
       <h1 className="sr-only">Overview</h1>
+      {step && (
+        <section className={cn(card, "flex flex-col items-start gap-4 sm:p-7")}>
+          <div>
+            <h2 className="text-xl font-semibold tracking-[-0.02em]">{step[0]}</h2>
+            <p className="mt-1.5 max-w-xl text-base text-neutral-600">{step[1]}</p>
+          </div>
+          <Button size="lg" className="h-11 px-5" nativeButton={false} render={<Link href={`/dashboard/onboarding/${making.id}`} />}>
+            {step[2]} <ArrowRight />
+          </Button>
+        </section>
+      )}
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+      {!empty && <>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
         <section className={card}>
           <div className="flex flex-wrap items-start justify-between gap-4">
@@ -171,6 +210,7 @@ export function ClientDashboard() {
         </ul>
       </section>
       <FinanceCard />
+      </>}
     </div>
   );
 }

@@ -2,10 +2,12 @@ import "server-only";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { aiComplete, aiEnabled } from "./ai";
+import { aiAnswer } from "./chat-ai";
 import { MAX_TEXT, type ChatConversation, type ChatMessage, type ChatOverview, type VisitorMessage } from "./chat-shared";
 import { pullTelegram, sendChatTelegram, telegramStatus } from "./crm/telegram";
 import { withDoc } from "./doc-store";
 import { notifySite } from "./notifications";
+import { pushSite } from "./push";
 import { StoreError } from "./server";
 import { readRegistry } from "./sites";
 
@@ -21,6 +23,9 @@ interface Conversation extends ChatConversation {
 }
 interface ChatDoc {
   on: boolean;
+  // AI answers first (chat-ai.ts); missing in older documents = off.
+  ai?: boolean;
+  answered?: { day: string; count: number };
   lang: string;
   revision: number;
   conversations: Conversation[];
@@ -37,6 +42,9 @@ const now = () => new Date().toISOString();
 const MAX_CONVERSATIONS = 500;
 const MAX_MESSAGES = 200;
 const TRANSLATIONS_A_DAY = 300;
+const AI_ANSWERS_A_DAY = 200;
+// After a person answered, the AI keeps out of the conversation for this long.
+const PERSON_HOURS = 12;
 const WINDOW = 10 * 60_000;
 
 export const chatOn = (siteId: string) => store(siteId, (d) => d.on, false);
@@ -142,13 +150,42 @@ export async function visitorSend(input: z.infer<typeof visitorInput>, ip: strin
     return { id: c.id, key, message, first };
   });
 }
-// After the answer to the visitor: translation, Telegram, the bell in the CMS.
-export async function afterVisitorMessage(siteId: string, id: string, messageId: string, first: boolean) {
+// The AI answers from the website's own content. true = answered and no person is needed.
+async function answerWithAi(site: { id: string; key: string }, id: string, messageId: string, headers: Headers) {
+  const day = now().slice(0, 10);
+  const since = new Date(Date.now() - PERSON_HOURS * 3_600_000).toISOString();
+  // Still the last message, and nobody from the team is in this conversation.
+  const free = (c?: Conversation) => !!c && c.messages.at(-1)?.id === messageId && !c.messages.some((m) => m.from === "team" && m.via !== "ai" && m.at > since);
+  const state = await store(site.id, (d) => {
+    const c = d.conversations.find((x) => x.id === id);
+    if (!d.on || !d.ai || !free(c)) return null;
+    if (d.answered?.day !== day) d.answered = { day, count: 0 };
+    return ++d.answered.count <= AI_ANSWERS_A_DAY ? { lang: d.lang, hint: c!.lang, messages: [...c!.messages] } : null;
+  });
+  if (!state) return false;
+  const result = await aiAnswer(site, state.messages, state.hint, state.lang, headers).catch(() => null);
+  if (!result) return false;
+  return store(site.id, (d) => {
+    const c = d.conversations.find((x) => x.id === id);
+    if (!c || !free(c)) return false;
+    c.lang = result.lang;
+    const other = result.lang !== d.lang && result.team !== result.answer;
+    add(c, { id: randomUUID(), at: now(), from: "team", via: "ai", ...(other ? { text: result.team, translated: result.answer } : { text: result.answer }) });
+    if (!result.person) c.unread = 0;
+    return !result.person;
+  });
+}
+// After the answer to the visitor: AI answer, translation, and when a person is needed: the phone,
+// Telegram and the bell in the CMS.
+export async function afterVisitorMessage(siteId: string, id: string, messageId: string, first: boolean, headers: Headers) {
   const site = await siteOf(siteId);
   const before = await store(siteId, (d) => ({ lang: d.lang, c: d.conversations.find((c) => c.id === id) }), false);
   const message = before.c?.messages.find((m) => m.id === messageId);
   if (!site || !before.c || !message) return;
-  const result = before.lang ? await translate(siteId, message.text, before.lang) : null;
+  const [answered, result] = await Promise.all([
+    aiEnabled() ? answerWithAi(site, id, messageId, headers) : false,
+    before.lang ? translate(siteId, message.text, before.lang) : null,
+  ]);
   const other = result && result.lang !== before.lang ? result : null;
   if (result)
     await store(siteId, (d) => {
@@ -158,8 +195,10 @@ export async function afterVisitorMessage(siteId: string, id: string, messageId:
       c.lang = result.lang;
       if (other) m.translated = other.text;
     });
+  if (answered) return;
   if (first)
-    await notifySite({ siteId, kind: "crm-enquiry", title: "New chat message", text: (other?.text ?? message.text).slice(0, 300), href: "/dashboard/chat" }).catch(() => {});
+    await notifySite({ siteId, kind: "crm-enquiry", title: "New chat message", text: (other?.text ?? message.text).slice(0, 300), href: "/dashboard/chat" }, false).catch(() => {});
+  await pushSite(siteId, { title: before.c.contact || "New chat message", text: other?.text ?? message.text, href: `/dashboard/chat?open=${id}`, tag: `chat-${id}` }, "messages");
   const sent = await sendChatTelegram(
     siteId,
     [
@@ -185,7 +224,7 @@ export async function visitorMessages(siteId: string, id: string, key: string): 
     (d) => {
       const c = d.on ? own(d, id, key) : undefined;
       if (!c) throw new StoreError("Chat unavailable.", 404);
-      return c.messages.map((m) => ({ id: m.id, at: m.at, mine: m.from === "visitor", text: m.from === "team" ? (m.translated ?? m.text) : m.text }));
+      return c.messages.map((m) => ({ id: m.id, at: m.at, mine: m.from === "visitor", text: m.from === "team" ? (m.translated ?? m.text) : m.text, ...(m.via === "ai" ? { ai: true } : {}) }));
     },
     false,
   );
@@ -199,6 +238,7 @@ export async function chatOverview(siteId: string): Promise<ChatOverview> {
     siteId,
     (d) => ({
       on: d.on,
+      ai: !!d.ai,
       lang: d.lang,
       revision: d.revision,
       telegram: telegram.connected,
@@ -224,7 +264,7 @@ export const chatAction = z.discriminatedUnion("action", [
   z.object({ action: z.literal("reply"), id: z.string().max(60), text: z.string().trim().min(1).max(MAX_TEXT) }).strict(),
   z.object({ action: z.literal("read"), id: z.string().max(60) }).strict(),
   z.object({ action: z.literal("delete"), id: z.string().max(60) }).strict(),
-  z.object({ action: z.literal("settings"), on: z.boolean(), lang: z.string().regex(/^[a-z]{2}$/), revision: z.number().int() }).strict(),
+  z.object({ action: z.literal("settings"), on: z.boolean(), ai: z.boolean().optional(), lang: z.string().regex(/^[a-z]{2}$/), revision: z.number().int() }).strict(),
 ]);
 export async function runChatAction(siteId: string, input: z.infer<typeof chatAction>) {
   if (input.action === "reply") return teamReply(siteId, input.id, input.text, "cms");
@@ -234,6 +274,7 @@ export async function runChatAction(siteId: string, input: z.infer<typeof chatAc
     else {
       if (d.revision !== input.revision) throw new StoreError("The chat settings were changed elsewhere. Refresh and try again.", 409);
       d.on = input.on;
+      if (input.ai !== undefined) d.ai = input.ai;
       d.lang = input.lang;
       d.revision++;
     }
@@ -241,6 +282,11 @@ export async function runChatAction(siteId: string, input: z.infer<typeof chatAc
 }
 
 // ---- Answers from Telegram ----
+// For the shared bot (telegram-shared.ts), which gets its messages itself.
+export const conversationOf = (siteId: string, messageId: number) =>
+  store(siteId, (d) => (d.on ? d.conversations.find((c) => c.telegram.includes(messageId))?.id : undefined), false);
+export const waitingConversations = (siteId: string) =>
+  store(siteId, (d) => (d.on ? d.conversations.filter((c) => c.unread > 0).map((c) => c.id) : []), false);
 // Read while somebody has the chat open (visitor or team) and by the 15-minute cron. Telegram
 // keeps unread updates for a day.
 const lastPull = new Map<string, number>();

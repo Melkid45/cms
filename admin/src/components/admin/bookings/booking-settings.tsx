@@ -296,7 +296,7 @@ export function BookingSettingsForm({
         ))}
       </section>
 
-      <div className="sticky bottom-4 flex items-center gap-3">
+      <div className="sticky bottom-4 flex max-lg:bottom-20 items-center gap-3">
         <Button disabled={busy} onClick={() => void save()}>
           Save booking settings
         </Button>

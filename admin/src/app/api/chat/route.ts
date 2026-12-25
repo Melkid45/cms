@@ -21,7 +21,9 @@ export async function POST(request: Request) {
     if (!parsed.success) throw new StoreError("Check the message.");
     if (parsed.data.website) return Response.json({ ok: true });
     const { id, key, message, first } = await visitorSend(parsed.data, clientIp(request));
-    if (id && message) after(() => afterVisitorMessage(parsed.data.site, id, message.id, first));
+    // Copied: the request is over when this runs.
+    const headers = new Headers(request.headers);
+    if (id && message) after(() => afterVisitorMessage(parsed.data.site, id, message.id, first, headers));
     return Response.json({ ok: true, id, key });
   } catch (error) {
     return errorResponse(error);

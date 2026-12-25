@@ -17,6 +17,7 @@ interface Account {
   role?: "client" | "designer";
   disabled: boolean;
   scope: AccessScope;
+  staffOf?: string;
 }
 export function TeamAccounts() {
   const owner = useAccess();
@@ -191,7 +192,7 @@ export function TeamAccounts() {
                 </p>
               </div>
               <span className="rounded-full border px-3 py-1 text-xs">
-                {account.role === "designer" ? "Designer" : "Client"}
+                {account.role === "designer" ? "Designer" : account.staffOf ? "Staff" : "Client"}
               </span>
               {account.disabled && (
                 <span className="rounded-full bg-neutral-100 px-3 py-1 text-xs text-neutral-500">

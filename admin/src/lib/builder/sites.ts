@@ -18,6 +18,7 @@ import { seedProject } from "./seed";
 import { canAccessSite, type AccessScope, type Identity } from "./access";
 import { siteCookie, siteKeyPattern } from "./site-links";
 import type { Project } from "./types";
+import type { RegisteredCompany } from "./company-register";
 
 export interface Company {
   id: string;
@@ -25,6 +26,9 @@ export interface Company {
   createdAt: string;
   // Shown first in the studio clients list (owner's real clients).
   pinned?: boolean;
+  // The account that added it ("My companies"), and its data from the public register.
+  createdBy?: string;
+  register?: RegisteredCompany;
 }
 export interface Site {
   id: string;
@@ -33,6 +37,7 @@ export interface Site {
   key: string;
   name: string;
   createdAt: string;
+  createdBy?: string;
 }
 export interface Registry {
   revision: number;
@@ -211,7 +216,7 @@ export const siteInput = z
   })
   .strict();
 const newId = () => randomUUID().replaceAll("-", "").slice(0, 12);
-export async function createCompany(input: z.infer<typeof companyInput>) {
+export async function createCompany(input: z.infer<typeof companyInput>, more: Pick<Company, "createdBy" | "register"> = {}) {
   return updateRegistry((data) => {
     if (data.companies.length >= 200)
       throw new StoreError("Company limit reached.");
@@ -219,6 +224,7 @@ export async function createCompany(input: z.infer<typeof companyInput>) {
       id: newId(),
       name: input.name,
       createdAt: new Date().toISOString(),
+      ...more,
     };
     data.companies.push(company);
     return company;
@@ -289,7 +295,18 @@ export function findSite(registry: Registry, value: string) {
     registry.sites.find((site) => site.key === value)
   );
 }
-export async function createSite(input: z.infer<typeof siteInput>) {
+// left: how many websites the old company still has.
+export async function moveSite(id: string, from: string, to: string) {
+  return updateRegistry((data) => {
+    const site = data.sites.find((item) => item.id === id);
+    if (!site || site.companyId !== from || !data.companies.some((company) => company.id === to))
+      throw new StoreError("This was changed elsewhere. Reload the page first.", 409);
+    site.companyId = to;
+    return { site, left: data.sites.filter((item) => item.companyId === from).length };
+  });
+}
+// draft: the sample pages of a new website stay unpublished.
+export async function createSite(input: z.infer<typeof siteInput>, { createdBy, draft }: { createdBy?: string; draft?: boolean } = {}) {
   const registry = await readRegistry();
   const source = input.copyFrom
     ? registry.sites.find((site) => site.id === input.copyFrom)
@@ -327,6 +344,7 @@ export async function createSite(input: z.infer<typeof siteInput>) {
       key,
       name: input.name,
       createdAt: new Date().toISOString(),
+      ...(createdBy ? { createdBy } : {}),
     };
     let project: Project;
     if (source && sourceProject) {
@@ -353,6 +371,11 @@ export async function createSite(input: z.infer<typeof siteInput>) {
     } else {
       project = seedProject(key);
       project.brand.name = input.name;
+      if (draft)
+        project.pages = project.pages.map(({ published, ...page }) => {
+          void published;
+          return { ...page, status: "Draft" as const };
+        });
     }
     await createProject(site.id, project);
     data.sites.push(site);

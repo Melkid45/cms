@@ -6,7 +6,7 @@ import { seal, unseal } from "../social/accounts";
 import type { Site } from "../sites";
 import { checkNameservers, checkRecords, dohResolver, scanRecords, type Resolver } from "./dns";
 import { cloudflareConnect } from "./cloudflare";
-import { hostingProvider } from "./providers";
+import { hostingProvider, ownServer } from "./providers";
 import {
   isApex,
   normalizeDomain,
@@ -60,17 +60,21 @@ export async function listDomains(siteId: string) {
 
 // Records the client creates at the registrar: routing (A on the apex / CNAME on a subdomain),
 // www (CNAME, apex only) and the ownership TXT. On Vercel, its TXT challenge replaces ours.
+// An own server has one fixed address, so there every name is the same simple A record.
 async function expectedRecords(domain: string, token: string): Promise<DnsRecord[]> {
   const provider = hostingProvider();
   const routing = await provider.routing(domain);
   const zone = registrable(domain);
   const record = (r: Omit<DnsRecord, "name">): DnsRecord => ({ ...r, name: relativeName(r.host, zone) });
+  const target = ownServer() && provider.id === "local"
+    ? ({ type: "A", value: routing.a } as const)
+    : ({ type: "CNAME", value: routing.cname } as const);
   const records: DnsRecord[] = isApex(domain)
     ? [
         record({ type: "A", host: domain, value: routing.a, purpose: "routing" }),
-        record({ type: "CNAME", host: `www.${domain}`, value: routing.cname, purpose: "www" }),
+        record({ ...target, host: `www.${domain}`, purpose: "www" }),
       ]
-    : [record({ type: "CNAME", host: domain, value: routing.cname, purpose: "routing" })];
+    : [record({ ...target, host: domain, purpose: "routing" })];
   if (provider.id === "local")
     records.push(
       record({ type: "TXT", host: `${VERIFY_LABEL}.${domain}`, value: verifyValue(token), purpose: "ownership" }),
@@ -269,7 +273,7 @@ export async function checkDomain(siteId: string, domain: string, resolve: Resol
     const record = owned(doc, siteId, domain);
     record.records = result.records;
     record.foundNameservers = nameservers.length ? ns.found : undefined;
-    if (nameservers.length) record.nameservers = nameservers;
+    record.nameservers = nameservers;
     record.status = status;
     record.checkedAt = now;
     record.error = error;

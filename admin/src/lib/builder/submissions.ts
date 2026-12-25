@@ -293,10 +293,14 @@ export async function limitBookings(ip: string) {
   );
 }
 // Public order interviews: a visitor may start a few per hour and save answers often.
-export async function limitOrders(ip: string, kind: "start" | "save") {
+export async function limitOrders(ip: string, kind: "start" | "save" | "company" | "voice") {
   return inbox(legacySiteId, (data) =>
     kind === "start"
       ? consumeLimit(data, "order-start:" + ip, 20, 60 * 60000)
+      : kind === "company"
+        ? consumeLimit(data, "order-company:" + ip, 30, 60 * 60000)
+      : kind === "voice"
+        ? consumeLimit(data, "order-voice:" + ip, 40, 60 * 60000)
       : consumeLimit(data, "order-save:" + ip, 300, 60 * 60000),
   );
 }

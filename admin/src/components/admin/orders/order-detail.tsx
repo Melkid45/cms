@@ -8,6 +8,7 @@ import {
   Copy,
   Download,
   ExternalLink,
+  MessageCircle,
   PencilRuler,
   UserPlus,
 } from "lucide-react";
@@ -243,6 +244,11 @@ export function OrderDetail({ id }: { id: string }) {
             <UserPlus /> Create client login
           </Button>
         )}
+        {order.onboardingId && (
+          <Button variant="outline" nativeButton={false} render={<Link href={`/dashboard/onboarding/${order.onboardingId}`} />}>
+            <MessageCircle /> Consultation and draft
+          </Button>
+        )}
         {!order.siteId && (
           <p className="text-sm text-neutral-500">
             The website is created when the client confirms the brief.
@@ -271,6 +277,13 @@ export function OrderDetail({ id }: { id: string }) {
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0 space-y-5">
+          {order.task ? (
+            <Section title="Task" action={<CopyButton text={order.task.text} />}>
+              <p className="text-base leading-7 break-words whitespace-pre-line">{order.task.text}</p>
+            </Section>
+          ) : (
+            order.onboardingId && <p className="rounded-2xl bg-[#f5f5f5] p-4 text-base">The client is answering the questions. The task appears here when they finish.</p>
+          )}
           {order.aiBrief && (
             <Section
               title="AI summary and site plan"
@@ -286,7 +299,7 @@ export function OrderDetail({ id }: { id: string }) {
             </Section>
           )}
           <Section
-            title="Brief"
+            title="Order form"
             action={order.brief && <CopyButton text={order.brief} />}
           >
             {order.brief ? (
@@ -295,7 +308,7 @@ export function OrderDetail({ id }: { id: string }) {
               </pre>
             ) : (
               <p className="text-sm text-neutral-500">
-                The client has not finished the interview yet.
+                {order.status === "interview" ? "The client has not finished the interview yet." : "This website was added in the client's account, without the order form."}
               </p>
             )}
           </Section>
@@ -355,6 +368,16 @@ export function OrderDetail({ id }: { id: string }) {
                 <dt className="text-xs text-neutral-500">Name</dt>
                 <dd className="break-words">{order.contact.name || "—"}</dd>
               </div>
+              {order.register && (
+                <div>
+                  <dt className="text-xs text-neutral-500">Company</dt>
+                  <dd className="break-words">
+                    {order.register.name}, {order.register.number}
+                    <br />
+                    {order.register.address}
+                  </dd>
+                </div>
+              )}
               <div>
                 <dt className="text-xs text-neutral-500">Email</dt>
                 <dd className="break-all">

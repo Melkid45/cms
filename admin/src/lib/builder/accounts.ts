@@ -11,11 +11,14 @@ import path from "node:path";
 import { database, dataDirectory, StoreError } from "./server";
 import type { Identity } from "./permissions";
 import { legacyScope, type AccessScope } from "./access";
+import type { StaffArea } from "./staff-areas";
 const scrypt = promisify(derive);
 interface Account extends Identity {
   hash: string;
   salt: string;
   disabled: boolean;
+  // Staff: the website whose client manages this account.
+  staffOf?: string;
 }
 const store = globalThis as typeof globalThis & {
   accountQueue?: Promise<unknown>;
@@ -67,6 +70,8 @@ const publicAccount = ({
   version,
   disabled,
   scope,
+  areas,
+  staffOf,
 }: Account) => ({
   id,
   email,
@@ -76,8 +81,14 @@ const publicAccount = ({
   disabled,
   // Accounts created before multi-site support keep access to the first website only.
   scope: scope ?? legacyScope(),
+  // A staff account without a list sees nothing rather than everything.
+  ...(staffOf ? { staffOf, areas: areas ?? [] } : {}),
 });
 export const listAccounts = () => accounts((items) => items.map(publicAccount));
+export const emailFree = async (value: string) => {
+  const email = value.trim().toLowerCase();
+  return email !== process.env.CMS_ADMIN_EMAIL?.toLowerCase() && !(await accounts((items) => items.some((a) => a.email === email)));
+};
 export const accountIdentity = (id: string, version: number) =>
   accounts((items) => {
     const item = items.find(
@@ -117,6 +128,9 @@ export async function saveAccount(input: {
   disabled?: boolean;
   scope?: AccessScope;
   role?: "client" | "designer";
+  areas?: StaffArea[];
+  // Set by staff.ts: a new person of this website, or a change of one of its people only.
+  staffOf?: string;
 }) {
   const credentials = input.password
     ? { salt: randomBytes(24).toString("hex"), hash: "" }
@@ -128,7 +142,9 @@ export async function saveAccount(input: {
   return accounts((items) => {
     if (input.id) {
       const item = items.find((a) => a.id === input.id);
-      if (!item) throw new StoreError("Account not found.", 404);
+      if (!item || (input.staffOf && item.staffOf !== input.staffOf)) throw new StoreError("Account not found.", 404);
+      if (input.staffOf && input.name) item.name = input.name;
+      if (item.staffOf && input.areas) item.areas = input.areas;
       if (input.scope) item.scope = input.scope;
       // Scopes are re-read on every request, so changing them keeps sessions valid.
       if (!credentials && input.disabled === undefined)
@@ -144,7 +160,7 @@ export async function saveAccount(input: {
       items.some((a) => a.email === email)
     )
       throw new StoreError("This email already has an account.", 409);
-    if (items.length >= 50) throw new StoreError("Account limit reached.");
+    if (items.length >= 1000) throw new StoreError("Account limit reached.");
     const item: Account = {
       id: randomUUID(),
       email,
@@ -154,11 +170,18 @@ export async function saveAccount(input: {
       disabled: false,
       ...credentials!,
       ...(input.scope ? { scope: input.scope } : {}),
+      ...(input.staffOf ? { staffOf: input.staffOf, areas: input.areas ?? [] } : {}),
     };
     items.push(item);
     return publicAccount(item);
   }, true);
 }
+export const removeStaff = (id: string, staffOf: string) =>
+  accounts((items) => {
+    const at = items.findIndex((a) => a.id === id && a.staffOf === staffOf);
+    if (at < 0) throw new StoreError("Account not found.", 404);
+    items.splice(at, 1);
+  }, true);
 export async function changeOwnPassword(
   id: string,
   version: number,

@@ -3,6 +3,9 @@ import { authorizeOnboarding } from "@/lib/builder/onboarding/store";
 import { viewOf } from "@/lib/builder/onboarding/consult";
 import { onboardingAction, runAction } from "@/lib/builder/onboarding/actions";
 
+import { after } from "next/server";
+import { makePhotos } from "@/lib/builder/onboarding/photos";
+
 export const runtime = "nodejs";
 // Building a draft or translating writes several pages with AI one after another.
 export const maxDuration = 300;
@@ -31,6 +34,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const parsed = onboardingAction.safeParse(await readJson(request, 64 * 1024));
     if (!parsed.success) throw new StoreError("Invalid request.");
     const result = await runAction(id, parsed.data, actor);
+    // A client without photos: pictures are made while they read the draft.
+    if (["confirm-brief", "build"].includes(parsed.data.action)) after(() => makePhotos(id));
     return json({ ...result.view, viewer: actor.kind, token: result.token });
   } catch (error) {
     return errorResponse(error);

@@ -1,9 +1,12 @@
 import "server-only";
+import { cleanSection } from "./missing";
 import { readProject, StoreError, writeProject } from "../server";
 import { definition } from "../catalog";
 import type { CmsPage, Menu, Section } from "../types";
 import type { ReviewItem } from "./shared";
 import { applyAnswer, mockTranslate, sectionTexts, type SectionAnswer } from "./content";
+import { readRegistry } from "../sites";
+import { translatedLinks } from "./links";
 import { HOME_TITLE, LANGUAGE_NAMES } from "./generate";
 import { changeRecord, logEvent, newId, parseJson, readRecord, recordAi } from "./store";
 
@@ -93,6 +96,8 @@ export async function translateSite(id: string, locales: string[], by: string) {
         layoutTexts = { header: pick(project.layout.header), footer: pick(project.layout.footer) };
       }
     }
+    const siteKey = (await readRegistry()).sites.find((s) => s.id === record.siteId)?.key ?? "";
+    const twins = created.map((page) => ({ ...page, sections: page.sections.map((s) => translatedLinks(s, locale, project.pages, created, { languages: { default: main, enabled: [main, locale] } }, siteKey)) }));
     // Menus: the existing ones belong to the main language; each language gets copies.
     const menus: Menu[] = project.menus
       .filter((m) => !m.locale || m.locale === main)
@@ -107,7 +112,7 @@ export async function translateSite(id: string, locales: string[], by: string) {
       }));
     project = {
       ...project,
-      pages: [...project.pages, ...created],
+      pages: [...project.pages, ...twins],
       menus: [
         ...project.menus.map((m) => (!m.locale ? { ...m, locale: main } : m)),
         ...menus.filter((m) => !project.menus.some((x) => x.id === m.id)),
@@ -168,6 +173,8 @@ export async function publishSite(id: string, by: string) {
     if (!project.pages.some((p) => p.id === page.pageId && !p.deletedAt)) continue;
     if (first) project.seo = { ...(project.seo ?? {}), hideSite: record.test };
     first = false;
+    project.pages = project.pages.map((p) => (p.id === page.pageId ? { ...p, sections: p.sections.map(cleanSection) } : p));
+    project.layout = { ...project.layout, header: cleanSection(project.layout.header), footer: cleanSection(project.layout.footer) };
     await writeProject(project, page.pageId, "super-admin", { siteId: record.siteId });
   }
   return changeRecord(id, (record) => {

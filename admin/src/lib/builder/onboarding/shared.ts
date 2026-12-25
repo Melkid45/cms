@@ -46,6 +46,9 @@ type Block = [string, ("tint" | "dark" | "accent")?];
 export interface NicheInfo {
   label: string;
   preset: string;
+  // Colour palettes that suit the niche (lib/builder/palettes.ts); a draft gets one of them
+  // unless the client named their own colours.
+  palettes: string[];
   header: string;
   footer: string;
   // Words in a business description that point to this niche (EN / LV / RU).
@@ -62,6 +65,7 @@ export const NICHES: Record<Niche, NicheInfo> = {
   cafe: {
     label: "Café / bakery",
     preset: "warm-cafe",
+    palettes: ["pine-burgundy", "coffee-tangerine", "teal-cream", "mocha-caramel"],
     header: "header-v1",
     footer: "footer-v2",
     keywords: ["cafe", "café", "coffee", "bakery", "kafejn", "kafij", "maizn", "кафе", "кофе", "пекар", "кофейн"],
@@ -73,6 +77,7 @@ export const NICHES: Record<Niche, NicheInfo> = {
   restaurant: {
     label: "Restaurant / bar",
     preset: "elegant",
+    palettes: ["cherry-amber", "ink-amber", "forest-cream", "velvet-lilac"],
     header: "header-v2",
     footer: "footer-v5",
     keywords: ["restaurant", "bistro", "bar ", "dining", "restorān", "ресторан", "бистро"],
@@ -84,6 +89,7 @@ export const NICHES: Record<Niche, NicheInfo> = {
   beauty: {
     label: "Barber / beauty salon",
     preset: "classic",
+    palettes: ["obsidian-red", "plum-violet", "gunmetal-orange", "cream-orchid"],
     header: "header-v6",
     footer: "footer-v3",
     keywords: ["barber", "hair", "salon", "beauty", "nails", "manicure", "frizier", "skaistum", "барбер", "салон", "парикмах", "маникюр", "красот"],
@@ -93,6 +99,7 @@ export const NICHES: Record<Niche, NicheInfo> = {
   dental: {
     label: "Dental / medical clinic",
     preset: "clinical",
+    palettes: ["sky-carrot", "teal-lime", "ocean-orange", "sky-hot-pink"],
     header: "header-v3",
     footer: "footer-v4",
     keywords: ["dental", "dentist", "clinic", "medical", "doctor", "zobārst", "klīnik", "ārst", "стомат", "клиник", "врач", "медицин"],
@@ -102,6 +109,7 @@ export const NICHES: Record<Niche, NicheInfo> = {
   auto: {
     label: "Car service / garage",
     preset: "workshop",
+    palettes: ["gunmetal-orange", "graphite-signal", "stone-lime", "midnight-cobalt"],
     header: "header-v4",
     footer: "footer-v1",
     keywords: ["car ", "auto", "garage", "tyre", "tire", "mechanic", "autoserviss", "riepu", "автосервис", "шиномонтаж", "ремонт авто", "машин"],
@@ -111,6 +119,7 @@ export const NICHES: Record<Niche, NicheInfo> = {
   construction: {
     label: "Construction / renovation",
     preset: "nordic",
+    palettes: ["ink-amber", "forest-racing", "blue-hour", "graphite-signal"],
     header: "header-v4",
     footer: "footer-v2",
     keywords: ["construction", "renovation", "builder", "roof", "kitchen", "bathroom", "būvniec", "remont", "строит", "ремонт", "отделк"],
@@ -121,6 +130,7 @@ export const NICHES: Record<Niche, NicheInfo> = {
   shop: {
     label: "Shop",
     preset: "playful",
+    palettes: ["butter-cocoa", "raspberry-turquoise", "lucia-coral", "emerald-volt"],
     header: "header-v1",
     footer: "footer-v2",
     keywords: ["shop", "store", "sell", "products", "veikal", "preces", "магазин", "товар", "продаж"],
@@ -130,6 +140,7 @@ export const NICHES: Record<Niche, NicheInfo> = {
   studio: {
     label: "Design / creative studio",
     preset: "studio",
+    palettes: ["stone-lime", "yellow-lavender", "cream-orchid", "lavender-rose"],
     header: "header-v4",
     footer: "footer-v2",
     keywords: ["studio", "design", "agency", "architect", "photograph", "studija", "dizain", "студия", "дизайн", "агентств", "фотограф"],
@@ -139,6 +150,7 @@ export const NICHES: Record<Niche, NicheInfo> = {
   services: {
     label: "Other services",
     preset: "nordic",
+    palettes: ["ocean-orange", "teal-cream", "blue-hour", "alpine-lemon"],
     header: "header-v1",
     footer: "footer-v2",
     keywords: [],
@@ -376,6 +388,8 @@ export interface Onboarding {
   followUpsAsked: boolean;
   imported?: { url: string; at: string; pages: { url: string; title: string }[]; images: string[] };
   photos: string[];
+  // Pictures made for a client without photos (photos.ts).
+  aiPhotos?: { state: "working" | "done" | "failed"; at: string; cents: number; photos: { url: string; alt: string }[] };
   brief?: Brief;
   briefConfirmed: boolean;
   plan?: { niche: Niche; preset: string; fonts: string; pages: PageType[]; main: string };
@@ -390,6 +404,7 @@ export interface Onboarding {
 export type OnboardingView = Omit<Onboarding, "tokenHash"> & {
   siteKey: string;
   siteName: string;
+  photosWorking: boolean;
   question: {
     topic: string;
     kind: TopicKind;

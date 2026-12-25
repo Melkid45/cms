@@ -90,3 +90,12 @@ The approvals queue (`/dashboard/approvals`, `/api/builder/approvals`) is for th
 ## Onboarding autopilot (2026-11-19)
 
 The customer opens their onboarding with a private link (token in `#t=`, only its hash is stored) or with their website order link; no CMS account is needed. In the dashboard (menu Onboarding) the super admin sees every onboarding and starts new ones (test records with simulated AI are super admin only); designers and client accounts see the onboardings of websites in their scope and can answer, comment and approve like the customer. Only the super admin can issue a new client link. Customers cannot publish a test website. See BUILDER.md → Onboarding autopilot.
+
+## Staff (2026-12-24)
+
+People of one website with access to chosen parts only: catalogue, orders, deliveries, messages, customers, website, social posts, SEO. Added in **Staff** (`/dashboard/staff`) by the owner or the website's client. An account with role `client` plus `areas` and `staffOf` (the website), `lib/builder/staff.ts`.
+
+- **Closed unless listed:** `authorizeWrite()` lets staff through only to the API paths of their areas (`staffApi()` in `lib/builder/staff-areas.ts`). A new admin API is closed for staff until it is added there.
+- Screens and the menu follow the same list (`staffRoute()`); the first allowed screen is the start page (`staffHome()`).
+- A courier sees only orders that are ready or on the way, without the buyer's e-mail and internal notes, cannot take another courier's order, and has only their own history.
+- Changed parts work at once; stopping or deleting a person signs them out.

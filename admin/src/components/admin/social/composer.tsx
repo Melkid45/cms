@@ -475,7 +475,7 @@ export function Composer({
             ))}
           </div>
         )}
-        <div className="sticky bottom-0 flex flex-wrap items-center gap-3 bg-white p-6 sm:px-8 sm:py-5">
+        <div className="sticky bottom-0 flex flex-wrap max-lg:bottom-16 items-center gap-3 bg-white p-6 sm:px-8 sm:py-5">
           <div className="mr-auto flex gap-2.5 max-sm:w-full">
             {NETWORKS.map((n) => {
               const on = networks.includes(n);

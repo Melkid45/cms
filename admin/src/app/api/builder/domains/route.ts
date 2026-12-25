@@ -13,7 +13,7 @@ import {
   setImports,
   setPrimary,
 } from "@/lib/builder/domains/store";
-import { hostingProvider, vercelConfigured } from "@/lib/builder/domains/providers";
+import { hostingProvider, ownServer, vercelConfigured } from "@/lib/builder/domains/providers";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,6 +33,7 @@ export async function GET(request: Request) {
         domains: data.domains,
         provider: hostingProvider().id,
         live: hostingProvider().live,
+        own: ownServer(),
         vercel: vercelConfigured(),
         max: MAX_DOMAINS_PER_SITE,
       },

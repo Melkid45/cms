@@ -297,6 +297,37 @@
 .site-canvas [data-tone="accent"] .button:not(.button--outline):not(.button--light) {
   color: var(--color-bg);
 }
+// A website with its own button colour: on coloured bands the button takes the band's text colour,
+// otherwise an accent button disappears on an accent band.
+.site-canvas[data-button-style] [data-tone="accent"] {
+  --color-button: var(--brand-on-accent);
+  --color-button-text: var(--brand-accent);
+}
+.site-canvas[data-button-style] [data-tone="dark"] .button:not(.button--outline):not(.button--light) {
+  color: var(--color-button-text);
+}
+// Colour palettes: the accent may be too pale for text on the page, outline buttons use the text colour.
+.site-canvas[data-palette] .button--outline:not(:hover):not(:focus-visible) { color: var(--color-ink); }
+// Next to an accent button the plain one steps back: one bright button per group.
+.site-canvas[data-palette] .button--accent ~ .button:not(.button--outline):not(.button--light):not(.button--accent) {
+  background: var(--color-bg);
+  color: var(--color-ink);
+}
+// Accent-coloured cards: text and button follow the accent, a vivid colour must not swallow them.
+.site-canvas[data-palette] :is(.pricing__card--accent, .pricing__starting, .pricing__offer:last-child, .pricing__compact-row:hover, .content__panel) {
+  --color-ink: var(--brand-on-accent);
+  --color-bg: var(--brand-accent);
+  --color-muted: color-mix(in srgb, var(--brand-on-accent) 88%, var(--brand-accent));
+  --color-border: color-mix(in srgb, var(--brand-on-accent) 22%, var(--brand-accent));
+  --color-interactive: var(--brand-on-accent);
+  color: var(--color-ink);
+}
+.site-canvas[data-palette] :is(.pricing__card--accent, .pricing__starting, .pricing__offer:last-child, .pricing__compact-row:hover, .content__panel, .contact__panel-form) {
+  --color-button: var(--brand-on-accent);
+  --color-button-text: var(--brand-accent);
+  --color-button-hover: color-mix(in srgb, var(--brand-on-accent) 85%, var(--brand-accent));
+}
+.site-canvas[data-palette] :is(.faq--groups .faq__group:last-child > .heading, .contact__calc-hint) { color: var(--brand-on-accent); }
 // Multilingual websites: language switcher (rendered into [data-lang-switcher]
 // of header templates, only when two or more languages are enabled).
 .lang-switcher {

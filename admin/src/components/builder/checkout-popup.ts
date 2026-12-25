@@ -9,10 +9,12 @@
 // the Latvian register of enterprises via /api/shop/lv), name, phone, e-mail, pickup/delivery
 // (pickup point of the delivery block; address with register suggestions, towns of the delivery
 // block and geolocation; zone price), customer account, status messages, newsletter, submit.
+import { accountText, claimOrder, type ClaimState } from "./claim-order";
 import { addWorkingDays } from "@/lib/builder/lv-holidays";
 import type { CartLine } from "./cart-widgets";
 import { mountDeliveryPicker, type DeliveryPicker } from "./delivery-picker";
 import { foldText, zoneForAddress, type Place, type Point } from "@/lib/builder/shop-zones";
+import { BUYER_BOT, flowLocale } from "@/lib/builder/order-flow-shared";
 
 type Lang = "lv" | "ru" | "en";
 // Texts of the prototype (js/i18n.js + js/account.js), lv / ru / en. Marked "own": not in the
@@ -36,7 +38,7 @@ const T = {
     geoOk: "Adrese noteikta — precizējiet ielu un māju", geoFail: "Neizdevās noteikt — ievadiet adresi", geoMe: "Mana atrašanās vieta",
     notify: "Sūtīt pasūtījuma statusu uz", notifyP: "Paziņosim, kad dators būs salikts un kad kurjers izbrauks. Tikai par šo pasūtījumu, bez reklāmas.",
     acc: "Izveidot personīgo kabinetu", accP: "pasūtījumu vēsture, statuss un garantija vienuviet",
-    accPass: "Izdomājiet paroli (no 6 simboliem)", accIn: "Pasūtījums saglabāsies jūsu kabinetā", accLogin: "Jau ir kabinets? Ieiet",
+    accPass: "Izdomājiet paroli (no 6 simboliem), ja vēlaties", accIn: "Pasūtījums saglabāsies jūsu kabinetā", accLogin: "Jau ir kabinets? Ieiet",
     doneH: "Pasūtījums saņemts!", doneP: "Paldies, {n}! Piezvanīsim darba laikā, apstiprināsim komplektāciju un {w}.",
     doneWp: "saņemšanas laiku", doneWd: "piegādes laiku", pay: "Apmaksa", payV: "Saņemot", doneTot: "Kopā",
     cab: "Atvērt pasūtījumu", ok: "Gatavs",
@@ -59,7 +61,7 @@ const T = {
     geoOk: "Адрес определён — уточните улицу и дом", geoFail: "Не удалось определить — введите адрес вручную", geoMe: "Моё местоположение",
     notify: "Присылать статус заказа в", notifyP: "Сообщим, когда компьютер собран и когда курьер выехал. Только по этому заказу, без рекламы.",
     acc: "Создать личный кабинет", accP: "история заказов, статус и гарантия в одном месте",
-    accPass: "Придумайте пароль (от 6 символов)", accIn: "Заказ сохранится в вашем кабинете", accLogin: "Уже есть кабинет? Войти",
+    accPass: "Пароль, если хотите (от 6 символов)", accIn: "Заказ сохранится в вашем кабинете", accLogin: "Уже есть кабинет? Войти",
     doneH: "Заказ получен!", doneP: "Спасибо, {n}! Перезвоним в рабочее время, подтвердим комплектацию и {w}.",
     doneWp: "время самовывоза", doneWd: "время доставки", pay: "Оплата", payV: "При получении", doneTot: "Итого",
     cab: "Открыть заказ", ok: "Готово",
@@ -82,7 +84,7 @@ const T = {
     geoOk: "Address found — check street and house", geoFail: "Could not locate — please type the address", geoMe: "My location",
     notify: "Send order status to", notifyP: "We will tell you when the PC is built and when the courier leaves. This order only, no ads.",
     acc: "Create an account", accP: "order history, status and warranty in one place",
-    accPass: "Choose a password (6+ characters)", accIn: "The order will be saved to your account", accLogin: "Have an account? Sign in",
+    accPass: "Password, if you like (6+ characters)", accIn: "The order will be saved to your account", accLogin: "Have an account? Sign in",
     doneH: "Order received!", doneP: "Thank you, {n}! We will call during working hours to confirm the configuration and {w}.",
     doneWp: "pick-up time", doneWd: "delivery time", pay: "Payment", payV: "On receipt", doneTot: "Total",
     cab: "Open the order", ok: "Done",
@@ -94,6 +96,7 @@ const ICON = {
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>',
   pin: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>',
 };
+const WAYS = { whatsapp: "WhatsApp", telegram: "Telegram" };
 const esc = (s: unknown) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const textOf = (el: Element | null | undefined) => (el?.textContent || "").replace(/\s+/g, " ").trim();
@@ -160,6 +163,7 @@ interface SiteData {
   places: Place[];
   pickup: { address: string; hours: string[]; note: string; google: string; waze: string; point: Point | null } | null;
   shop: string;
+  notify?: (keyof typeof WAYS)[];
 }
 const siteData = new Map<string, Promise<SiteData>>();
 const loadSite = (siteId: string, locale: string) => {
@@ -169,7 +173,7 @@ const loadSite = (siteId: string, locale: string) => {
       key,
       fetch(`/api/shop/orders?site=${encodeURIComponent(siteId)}&locale=${encodeURIComponent(locale)}`)
         .then((r) => (r.ok ? r.json() : Promise.reject()))
-        .then((d) => ({ zones: d.zones || [], places: d.places || [], pickup: d.pickup || null, shop: d.shop || "" }))
+        .then((d) => ({ zones: d.zones || [], places: d.places || [], pickup: d.pickup || null, shop: d.shop || "", notify: d.notify || [] }))
         .catch(() => {
           siteData.delete(key);
           return { zones: [], places: [], pickup: null, shop: "" };
@@ -239,7 +243,8 @@ const CSS = `
 .hco-sugg button:hover{background:#f7f8fa}
 .hco-sugg small{color:var(--hco-muted);font-size:13px}
 .hco-flat{margin-top:0}
-.hco-notify{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:12px;background:#f5f6f8}
+.hco-notify{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:12px;background:#f5f6f8;text-align:left}
+.hco-done .hco-acc-in{margin:4px 0 14px}
 .hco-consent{display:flex;flex-direction:row;align-items:flex-start;gap:10px;font-weight:400;font-size:12px;line-height:1.5;color:var(--hco-muted);margin-top:2px;cursor:pointer}
 .hco-notify .hco-consent{margin:0}
 .hco-consent input{width:17px;height:17px;flex:none;margin:1px 3px 3px 4px;accent-color:var(--hco-accent)}
@@ -250,7 +255,8 @@ const CSS = `
 .hco-link{color:var(--hco-accent)!important;font-weight:500}
 .hco-link:hover{text-decoration:underline!important}
 .hco-acc-login{font-size:13px;align-self:flex-start}
-.hco-acc-in{display:flex;gap:8px;align-items:center;font-size:13.5px;padding:10px 12px;border-radius:12px;background:#f5f6f8}
+.hco-acc-in{display:flex;gap:8px;align-items:center;font-size:13.5px;padding:10px 12px;border-radius:12px;background:#f5f6f8;text-align:left}
+.hco-done .hco-acc-in{margin:4px 0 14px}
 .hco-acc-in svg{width:18px;height:18px;flex:none;color:#12813f}
 .hco-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;height:46px;padding:0 20px;border-radius:13px;border:1px solid transparent;font-weight:600;font-size:15.5px;white-space:nowrap;transition:background .15s,box-shadow .2s}
 .hco-btn-p{background:var(--hco-accent);color:#fff!important;box-shadow:0 6px 18px rgba(10,108,240,.28)}
@@ -418,8 +424,8 @@ export function openCheckoutPopup(item: PopupItem, ctx: PopupContext) {
         <input name="flat" placeholder="${esc(t.flatPh)} · ${esc(t.notePh)}" aria-label="${esc(t.flat)}" style="margin-top:10px">
       </div>
       <div data-acc-box></div>
-      <div class="hco-notify"><label class="hco-consent"><input type="checkbox" name="ntf"> <span><b>${esc(t.notify)} WhatsApp / Telegram</b><br>${esc(t.notifyP)}</span></label>
-        <div class="hco-ch" hidden><label><input type="radio" name="ch" value="whatsapp" checked> WhatsApp</label><label><input type="radio" name="ch" value="telegram"> Telegram</label></div></div>
+      <div class="hco-notify" data-notify hidden><label class="hco-consent"><input type="checkbox" name="ntf"> <span><b>${esc(t.notify)} <span data-ways></span></b><br>${esc(t.notifyP)}</span></label>
+        <div class="hco-ch" hidden></div></div>
       <label class="hco-consent"><input type="checkbox" name="news"> <span data-news>${esc(t.news.replace("{shop}", ""))}</span></label>
       <button class="hco-btn hco-btn-p hco-go" type="submit">${esc(t.send)}</button>
       <p class="hco-hint hco-terms">${terms}</p>
@@ -437,7 +443,7 @@ export function openCheckoutPopup(item: PopupItem, ctx: PopupContext) {
     try { sessionStorage.setItem(draftKey, JSON.stringify({ who, how, name, phone, email, reg, addr, flat, news })); } catch {}
   };
   on(f, "input", save);
-  on(field("ntf"), "change", () => (q(".hco-ch").hidden = !field("ntf").checked));
+  on(field("ntf"), "change", () => (q(".hco-ch").hidden = !field("ntf").checked || (data.notify?.length ?? 0) < 2));
   setTimeout(() => { if (!closed && matchMedia("(min-width: 641px)").matches) field("name").focus(); }, 60);
 
   let data: SiteData = { zones: [], places: [], pickup: null, shop: "" };
@@ -479,6 +485,11 @@ export function openCheckoutPopup(item: PopupItem, ctx: PopupContext) {
     if (closed) return;
     data = d;
     q("[data-news]").textContent = t.news.replace("{shop}", d.shop || "");
+    // Only the ways this shop has connected.
+    const ways = d.notify ?? [];
+    q("[data-notify]").hidden = !ways.length;
+    q("[data-ways]").textContent = ways.map((w) => WAYS[w]).join(" / ");
+    q(".hco-ch").innerHTML = ways.map((w, i) => `<label><input type="radio" name="ch" value="${w}"${i ? "" : " checked"}> ${WAYS[w]}</label>`).join("");
     const p = d.pickup;
     if (p)
       q("[data-pickup]").innerHTML = `<div><b>${esc(p.address)}</b><span><span class="hco-hrs">${[...p.hours, p.note].filter(Boolean).map((l) => `<span>${esc(l)}</span>`).join("")}</span></span></div>${p.google ? `<a href="${esc(p.google)}" target="_blank" rel="noopener">Google Maps</a>` : ""}${p.waze ? `<a href="${esc(p.waze)}" target="_blank" rel="noopener">Waze</a>` : ""}`;
@@ -642,7 +653,7 @@ export function openCheckoutPopup(item: PopupItem, ctx: PopupContext) {
     const bad: HTMLInputElement[] = [];
     const mk = f.querySelector<HTMLInputElement>('[name="mkacc"]');
     const pass = f.querySelector<HTMLInputElement>('[name="pass"]');
-    if (mk?.checked && pass && pass.value.length < 6) bad.push(pass);
+    if (mk?.checked && pass?.value && pass.value.length < 6) bad.push(pass);
     if (!field("name").value.trim()) bad.push(field("name"));
     if (field("phone").value.replace(/\D/g, "").length < 8) bad.push(field("phone"));
     if (!/^\S+@\S+\.\S+$/.test(field("email").value.trim())) bad.push(field("email"));
@@ -660,8 +671,9 @@ export function openCheckoutPopup(item: PopupItem, ctx: PopupContext) {
     go.disabled = true;
     go.textContent = t.sending;
     try {
-      // Account: guest with "create an account" → register first (a failure does not stop the order).
-      if (!customer && mk?.checked && pass) {
+      // Account: a guest who chose a password registers first (a failure does not stop the order);
+      // without a password the account is made from the order below.
+      if (!customer && mk?.checked && pass?.value) {
         const r = await fetch("/api/shop/account", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -677,7 +689,7 @@ export function openCheckoutPopup(item: PopupItem, ctx: PopupContext) {
       const tk = await token;
       const wait = 1100 - (Date.now() - tokenAt);
       if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-      const ntf = field("ntf").checked ? f.querySelector<HTMLInputElement>('[name="ch"]:checked')?.value || "whatsapp" : "";
+      const ntf = field("ntf").checked ? f.querySelector<HTMLInputElement>('[name="ch"]:checked')?.value || "" : "";
       const consents = [
         ntf ? `${t.notify} ${ntf === "telegram" ? "Telegram" : "WhatsApp"} · ${t.notifyP}` : "",
         st.news ? t.news.replace("{shop}", data.shop || "") : "",
@@ -714,8 +726,8 @@ export function openCheckoutPopup(item: PopupItem, ctx: PopupContext) {
       if (!response.ok) throw new Error(result.error || t.err);
       try { sessionStorage.removeItem(draftKey); } catch {}
       window.dispatchEvent(new CustomEvent("cms:track", { detail: { e: "order" } }));
-      if (customer) window.dispatchEvent(new CustomEvent("cms:account-change"));
-      done(result);
+      const claimed = hasAccounts && result.claim && (customer || mk?.checked) ? await claimOrder(ctx.siteId, result.claim) : "none";
+      done(result, claimed);
     } catch (error) {
       if (signal.aborted) return;
       toast(error instanceof Error && error.message ? error.message : t.err);
@@ -725,18 +737,22 @@ export function openCheckoutPopup(item: PopupItem, ctx: PopupContext) {
   });
 
   // ---- "thank you" with the order number, in the same popup
-  function done(r: { number: number; delivery: number; zone?: string; total: number }) {
+  function done(r: { number: number; delivery: number; zone?: string; total: number; link?: string; linkText?: string; telegram?: string }, claimed: ClaimState) {
     sheet.classList.remove("is-co");
     const first = st.name.trim().split(" ")[0];
-    const cab = customer && cabinetUrl ? `${cabinetUrl}#order-${r.number}` : "";
+    const say = accountText(ctx.locale);
+    const cab = (claimed === "created" || claimed === "linked") && cabinetUrl ? `${cabinetUrl}#order-${r.number}` : "";
+    const signin = claimed === "signin" && !!ctx.root.querySelector("[data-account]");
     body.innerHTML = `<div class="hco-done"><div class="hco-ok">${ICON.check}</div><h2 id="hco-title">${esc(t.doneH)}</h2><span class="hco-num">${esc(r.number)}</span>
       <p class="hco-msg">${esc(t.doneP.replace("{n}", first).replace("{w}", st.how === "pickup" ? t.doneWp : t.doneWd))}</p>
       <div class="hco-lines"><div><span>${esc(item.title)}</span><span>${eur(price)}</span></div><div><span>${esc(st.how === "pickup" ? t.pkH : t.dlH)}${r.zone ? ` · ${esc(r.zone)}` : ""}</span><span>${r.delivery ? cents(r.delivery) : esc(t.free)}</span></div>
         <div><span>${esc(t.readyAt)}</span><span>${esc(ready)}</span></div><div><span>${esc(t.pay)}</span><span>${esc(t.payV)}</span></div><div class="is-tot"><span>${esc(t.doneTot)}</span><span>${cents(r.total)}</span></div></div>
-      ${cab ? `<a class="hco-btn hco-btn-p" href="${esc(cab)}">${esc(t.cab)}</a>` : ""}<button type="button" class="hco-btn hco-btn-s" data-done>${esc(t.ok)}</button></div>`;
+      ${claimed === "created" ? `<p class="hco-acc-in">${ICON.check}<span>${esc(say.created)}</span></p>` : signin ? `<p class="hco-acc-in"><span>${esc(say.signin)} <a class="hco-link" href="#account" data-done>${esc(say.enter)}</a></span></p>` : ""}
+      ${r.telegram ? `<p class="hco-msg">${esc(BUYER_BOT[flowLocale(ctx.locale || lang)].hint)}</p><a class="hco-btn hco-btn-p" href="${esc(r.telegram)}" target="_blank" rel="noreferrer" data-tg>${esc(BUYER_BOT[flowLocale(ctx.locale || lang)].open)}</a>` : ""}
+      ${cab ? `<a class="hco-btn hco-btn-p" href="${esc(cab)}">${esc(t.cab)}</a>` : r.link ? `<a class="hco-btn hco-btn-p" href="${esc(r.link)}">${esc(r.linkText || "")}</a>` : ""}<button type="button" class="hco-btn hco-btn-s" data-done>${esc(t.ok)}</button></div>`;
     sheet.scrollTop = 0;
-    body.querySelector("[data-done]")!.addEventListener("click", close);
-    body.querySelector<HTMLAnchorElement>(".hco-btn-p")?.addEventListener("click", () => close());
+    body.querySelectorAll("[data-done]").forEach((b) => b.addEventListener("click", () => close()));
+    body.querySelector<HTMLAnchorElement>(".hco-btn-p:not([data-tg])")?.addEventListener("click", () => close());
   }
   return close;
 }

@@ -32,6 +32,9 @@ export const metadata: Metadata = {
     template: "%s — Harbstone CMS",
   },
   description: "Harbstone website builder administration panel",
+  // The admin installs on a phone as an app (BUILDER.md → Phone app).
+  manifest: "/admin.webmanifest",
+  appleWebApp: { capable: true, title: "Harbstone", statusBarStyle: "default" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

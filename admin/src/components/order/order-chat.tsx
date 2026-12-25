@@ -16,6 +16,7 @@ import { interview, type Question } from "@/lib/builder/interview";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { VoiceButton } from "@/components/onboarding/voice-button";
 import {
   BriefCard,
   type ClientOrder,
@@ -141,8 +142,10 @@ function AnswerBox({
   onAnswer,
   onUpload,
   uploading,
+  transcribe,
 }: {
   question: Question;
+  transcribe: (wav: Blob) => Promise<string>;
   initial: string;
   onAnswer: (value: string) => void;
   onUpload: (file: File) => void;
@@ -306,21 +309,181 @@ function AnswerBox({
           onChange={(event) => setValue(event.target.value)}
         />
       )}
-      <div className="mt-2 flex items-center justify-between gap-2">
-        <p className="min-w-0 text-xs text-neutral-500">{question.hint}</p>
-        <div className="flex shrink-0 gap-2">
-          {skip}
+      <p className="px-1 text-sm text-neutral-500">
+        {question.hint ? `${question.hint} ` : ""}You can also say it, up to 2
+        minutes at a time.
+      </p>
+      <div className="mt-2 flex flex-wrap items-start justify-end gap-2">
+        {question.optional && (
           <Button
-            type="submit"
+            variant="ghost"
             size="lg"
-            className="h-10 px-4"
-            disabled={!value.trim()}
+            className="h-11 px-4"
+            onClick={() => onAnswer("")}
           >
+            Skip
+          </Button>
+        )}
+        <VoiceButton
+          main={!value.trim()}
+          send={transcribe}
+          onText={(text) =>
+            setValue((now) =>
+              (now.trim() ? `${now.trimEnd()}${multiline ? "\n" : " "}${text}` : text).slice(0, multiline ? 5000 : 300),
+            )
+          }
+        />
+        {value.trim() && (
+          <Button type="submit" size="lg" className="h-11 rounded-full px-5">
             Send <ArrowRight />
+          </Button>
+        )}
+      </div>
+    </form>
+  );
+}
+
+// The company by its registration number (public register), or only a name.
+function CompanyBox({
+  initial,
+  orderKey,
+  onOrder,
+  onAnswer,
+}: {
+  initial: string;
+  orderKey: OrderKey;
+  onOrder: (order: ClientOrder) => void;
+  onAnswer: (value: string) => void;
+}) {
+  const [number, setNumber] = useState("");
+  // The name typed on the landing (hero-v80) comes in the address: /order#name=…
+  const [name, setName] = useState(
+    () =>
+      initial ||
+      (new URLSearchParams(window.location.hash.slice(1)).get("name") ?? "")
+        .trim()
+        .slice(0, 100),
+  );
+  const [found, setFound] = useState<ClientOrder["register"]>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const ask = async (value: string) => {
+    setBusy(true);
+    setError("");
+    try {
+      const view = await orderApi<ClientOrder>(
+        `/api/orders/${orderKey.id}/company`,
+        { method: "POST", token: orderKey.token, json: { number: value } },
+      );
+      onOrder(view);
+      return view;
+    } catch (failure) {
+      setError(
+        failure instanceof Error ? failure.message : "Could not find it.",
+      );
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  };
+  const input = "h-11 border-transparent bg-[#f6f5f2] text-base";
+  if (found)
+    return (
+      <div className={`grid gap-4 rounded-2xl bg-white p-4 sm:p-5 ${cardShadow}`}>
+        <div className="min-w-0">
+          <p className="text-lg font-semibold break-words">{found.name}</p>
+          <p className="mt-1 text-sm break-words text-neutral-600">
+            {found.number}, {found.address}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            size="lg"
+            className="h-11 px-5"
+            onClick={() => onAnswer(found.name.slice(0, 300))}
+          >
+            <Check /> This is my company
+          </Button>
+          <Button
+            variant="ghost"
+            size="lg"
+            className="h-11 px-4"
+            onClick={() => setFound(undefined)}
+          >
+            Another number
           </Button>
         </div>
       </div>
-    </form>
+    );
+  return (
+    <div className={`grid gap-5 rounded-2xl bg-white p-4 sm:p-5 ${cardShadow}`}>
+      <form
+        className="grid gap-1.5"
+        onSubmit={async (event) => {
+          event.preventDefault();
+          const view = await ask(number);
+          if (view?.register) setFound(view.register);
+        }}
+      >
+        <label htmlFor="company-number" className="text-sm font-medium">
+          Registration number (Latvia, Estonia)
+        </label>
+        <div className="flex gap-2">
+          <Input
+            id="company-number"
+            value={number}
+            maxLength={20}
+            autoComplete="off"
+            className={input}
+            onChange={(event) => setNumber(event.target.value)}
+          />
+          <Button
+            type="submit"
+            size="lg"
+            className="h-11 shrink-0 px-5"
+            disabled={busy || !number.trim()}
+          >
+            {busy && <Loader2 className="animate-spin" />} Find
+          </Button>
+        </div>
+        {error && (
+          <p role="alert" className="text-sm text-[#8a1c12]">
+            {error}
+          </p>
+        )}
+      </form>
+      <form
+        className="grid gap-1.5"
+        onSubmit={async (event) => {
+          event.preventDefault();
+          // A company found before must not stay on an order with another name.
+          if (await ask("")) onAnswer(name.trim());
+        }}
+      >
+        <label htmlFor="company-name" className="text-sm font-medium">
+          No number? Enter the business name
+        </label>
+        <div className="flex gap-2">
+          <Input
+            id="company-name"
+            value={name}
+            maxLength={100}
+            autoComplete="organization"
+            className={input}
+            onChange={(event) => setName(event.target.value)}
+          />
+          <Button
+            type="submit"
+            variant="secondary"
+            size="lg"
+            className="h-11 shrink-0 px-5"
+            disabled={busy || !name.trim()}
+          >
+            Continue
+          </Button>
+        </div>
+      </form>
+    </div>
   );
 }
 
@@ -391,14 +554,18 @@ function ContactBox({
 }
 
 function PackageStep({
+  email,
   prices,
   busy,
   onConfirm,
 }: {
+  email: string;
   prices: Prices | null;
   busy: boolean;
-  onConfirm: (pack: Pack, plan: Plan) => void;
+  onConfirm: (pack: Pack, plan: Plan, password: string) => void;
 }) {
+  const [password, setPassword] = useState("");
+  const [visible, setVisible] = useState(false);
   const [pack, setPack] = useState<Pack>("standard");
   const [plan, setPlan] = useState<Plan>("yearly");
   if (!prices)
@@ -420,7 +587,13 @@ function PackageStep({
     },
   ];
   return (
-    <div className="grid gap-5">
+    <form
+      className="grid gap-5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onConfirm(pack, plan, password);
+      }}
+    >
       <div className="grid gap-3 sm:grid-cols-2">
         {packs.map((item) => {
           const active = pack === item.id;
@@ -486,22 +659,55 @@ function PackageStep({
         </p>
       </div>
 
+      <div className={`grid gap-3 rounded-2xl bg-white p-5 ${cardShadow}`}>
+        <span className="font-semibold">Your account</span>
+        <p className="text-sm break-words text-neutral-600">
+          You sign in with {email}. Choose a password.
+        </p>
+        {/* For password managers: the login this password belongs to. */}
+        <input type="email" value={email} autoComplete="username" readOnly hidden />
+        <label className="grid gap-1.5 text-sm font-medium">
+          Password, at least 12 characters
+          <span className="flex gap-2">
+            <Input
+              type={visible ? "text" : "password"}
+              value={password}
+              required
+              minLength={12}
+              maxLength={256}
+              autoComplete="new-password"
+              className="h-11 border-transparent bg-[#f6f5f2] text-base"
+              onChange={(event) => setPassword(event.target.value)}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="lg"
+              className="h-11 shrink-0 px-4"
+              onClick={() => setVisible((value) => !value)}
+            >
+              {visible ? "Hide" : "Show"}
+            </Button>
+          </span>
+        </label>
+      </div>
+
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-neutral-600">
           No card payment now. After you confirm, our team will contact you to
           arrange payment.
         </p>
         <Button
+          type="submit"
           size="lg"
           className="h-11 shrink-0 px-5"
           disabled={busy}
-          onClick={() => onConfirm(pack, plan)}
         >
           {busy && <Loader2 className="animate-spin" />}
-          Confirm brief
+          Confirm and open my account
         </Button>
       </div>
-    </div>
+    </form>
   );
 }
 
@@ -570,7 +776,9 @@ function ThankYou({
           hours
             ? `You will see the first version of your website within about ${hours} hours.`
             : "You will see the first version of your website soon.",
-          `You will receive your login to the admin panel at ${order.contact.email || "your email"}.`,
+          order.account
+            ? `Your account is ready: sign in with ${order.contact.email}. A few questions about your business are waiting there.`
+            : `You will receive your login to the admin panel at ${order.contact.email || "your email"}.`,
           "We will contact you to arrange payment.",
         ].map((text, index) => (
           <li key={text} className="flex gap-3">
@@ -590,8 +798,19 @@ function ThankYou({
         <CopyLink link={orderLink(orderKey)} />
       </div>
       <div className="flex flex-wrap gap-2">
+        {order.account && (
+          <Button
+            size="lg"
+            className="h-10 px-4"
+            nativeButton={false}
+            render={<Link href="/dashboard" />}
+          >
+            Open my account <ArrowRight />
+          </Button>
+        )}
         <Button
           size="lg"
+          variant={order.account ? "secondary" : "default"}
           className="h-10 px-4"
           nativeButton={false}
           render={
@@ -709,6 +928,28 @@ export function OrderChat() {
     if (phase === "loading") return;
     bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [phase, active, saveError]);
+  // The keyboard takes half of the screen: the last line stays above it.
+  useEffect(() => {
+    if (phase !== "chat") return;
+    let height = window.innerHeight;
+    const resized = () => {
+      const before = document.documentElement.scrollHeight - window.scrollY - height;
+      if (window.innerHeight < height && before < 80)
+        bottom.current?.scrollIntoView({ block: "end" });
+      height = window.innerHeight;
+    };
+    window.addEventListener("resize", resized);
+    return () => window.removeEventListener("resize", resized);
+  }, [phase]);
+
+  const transcribe = async (wav: Blob) =>
+    (
+      await orderApi<{ text: string }>(`/api/orders/${key!.id}/voice`, {
+        method: "POST",
+        token: key!.token,
+        body: wav,
+      })
+    ).text;
 
   const answer = (question: Question, value: string) => {
     const next = { ...answers, [question.id]: value };
@@ -780,16 +1021,25 @@ export function OrderChat() {
     }
   };
 
-  const confirm = async (pack: Pack, plan: Plan) => {
+  const confirm = async (pack: Pack, plan: Plan, password: string) => {
     if (!key) return;
     setBusy(true);
     setSaveError("");
     try {
       const view = await orderApi<ClientOrder>(
         `/api/orders/${key.id}/confirm`,
-        { method: "POST", token: key.token, json: { pack, plan } },
+        { method: "POST", token: key.token, json: { pack, plan, password } },
       );
       setOrder(view);
+      // Signed in already: straight to the questions in the client's own account.
+      if (view.account) {
+        window.location.assign(
+          view.onboarding
+            ? `/dashboard/onboarding/${view.onboarding}`
+            : "/dashboard",
+        );
+        return;
+      }
       setPhase("done");
     } catch (failure) {
       setSaveError(
@@ -860,9 +1110,9 @@ export function OrderChat() {
   const fileNames = files.map((item) => item.name).join(", ");
 
   return (
-    <OrderFrame right={statusLink}>
+    <OrderFrame right={statusLink} chat>
       <h1 className="sr-only">Order a website</h1>
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 pt-4">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <Bubble from="assistant">{interview[0].text}</Bubble>
         <p className="-mt-2 pl-1 text-xs text-neutral-500">
           Your answers are saved as you go. You can close this page and come
@@ -901,7 +1151,15 @@ export function OrderChat() {
                     : shown(q, answers[q.id])}
                 </Bubble>
               )}
-              {editing === index && (
+              {editing === index && q.kind === "company" && (
+                <CompanyBox
+                  initial={answers[q.id] || ""}
+                  orderKey={key}
+                  onOrder={setOrder}
+                  onAnswer={(value) => answer(q, value)}
+                />
+              )}
+              {editing === index && q.kind !== "company" && (
                 <AnswerBox
                   key={`edit-${q.id}`}
                   question={q}
@@ -909,6 +1167,7 @@ export function OrderChat() {
                   onAnswer={(value) => answer(q, value)}
                   onUpload={upload}
                   uploading={uploading}
+                  transcribe={transcribe}
                 />
               )}
             </div>
@@ -920,22 +1179,32 @@ export function OrderChat() {
             {active > 0 && (
               <Bubble from="assistant">{interview[active].text}</Bubble>
             )}
-            <AnswerBox
-              key={interview[active].id}
-              question={interview[active]}
-              initial={answers[interview[active].id] || ""}
-              onAnswer={(value) => answer(interview[active], value)}
-              onUpload={upload}
-              uploading={uploading}
-            />
+            {interview[active].kind === "company" ? (
+              <CompanyBox
+                initial={answers[interview[active].id] || ""}
+                orderKey={key}
+                onOrder={setOrder}
+                onAnswer={(value) => answer(interview[active], value)}
+              />
+            ) : (
+              <AnswerBox
+                key={interview[active].id}
+                question={interview[active]}
+                initial={answers[interview[active].id] || ""}
+                onAnswer={(value) => answer(interview[active], value)}
+                onUpload={upload}
+                uploading={uploading}
+                transcribe={transcribe}
+              />
+            )}
           </>
         )}
 
         {interviewDone && (
           <Bubble from="assistant">
             {phase === "contact"
-              ? "Thank you, that is everything I need. Where should we send your brief and the login to your website?"
-              : `Thank you, ${order.contact.name || "that is all"}! We will use ${order.contact.email} for your brief and your login.`}
+              ? "Thank you, that is everything I need. Who should we talk to about the website?"
+              : `Thank you, ${order.contact.name || "that is all"}! Your brief is ready.`}
           </Bubble>
         )}
         {phase === "contact" && (
@@ -962,7 +1231,7 @@ export function OrderChat() {
             <Bubble from="assistant">
               Choose how we build your website and how you pay for hosting.
             </Bubble>
-            <PackageStep prices={prices} busy={busy} onConfirm={confirm} />
+            <PackageStep email={order.contact.email} prices={prices} busy={busy} onConfirm={confirm} />
           </>
         )}
 
@@ -997,7 +1266,7 @@ export function OrderChat() {
             )}
           </div>
         )}
-        <div ref={bottom} />
+        <div ref={bottom} className="-mt-4 scroll-mb-8" />
       </div>
     </OrderFrame>
   );

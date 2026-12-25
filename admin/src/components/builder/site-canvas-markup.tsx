@@ -3,6 +3,7 @@ import { SectionRenderer, mainHeadingIsEmpty } from "./section-renderer";
 import type { Project, Section } from "@/lib/builder/types";
 import { fontPairVars } from "@/lib/builder/font-pairs";
 import { buttonAttrs, styleVars } from "@/lib/builder/style-presets";
+import { textOn } from "@/lib/builder/palettes";
 import { localizedLayoutValues } from "@/lib/builder/i18n";
 import { connectedContent } from "@/lib/builder/inline-content";
 import { ContentDialogs } from "./content-dialogs";
@@ -28,7 +29,7 @@ function readableOn(hex: string) {
 export function canvasRootProps(project: Project, locale?: string) {
   const b = project.brand;
   const style = {
-    "--brand-on-accent": readableOn(b.alternative),
+    "--brand-on-accent": project.style?.palette ? textOn(b.alternative) : readableOn(b.alternative),
     "--color-ink": b.primary,
     "--color-bg": b.secondary,
     "--color-accent": b.alternative,
@@ -51,6 +52,7 @@ export function canvasRootProps(project: Project, locale?: string) {
     "data-site-style": project.style
       ? project.style.preset || "custom"
       : undefined,
+    "data-palette": project.style?.palette,
     lang: locale || project.languages?.default || undefined,
     ...buttonAttrs(project.style),
     style,

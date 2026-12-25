@@ -1,8 +1,8 @@
 import { notFound, redirect } from "next/navigation";
-import { readProject, StoreError } from "@/lib/builder/server";
+import { StoreError } from "@/lib/builder/server";
+import { readPublicProject } from "@/lib/builder/products/public";
 import { primarySite, readRegistry } from "@/lib/builder/sites";
 import { sitePath } from "@/lib/builder/site-links";
-import { publicProject } from "@/lib/builder/workflows";
 import { siteSuspended } from "@/lib/builder/billing";
 import { SuspendedNotice, suspendedMetadata } from "./suspended";
 import { headers } from "next/headers";
@@ -34,7 +34,7 @@ export async function generateMetadata({
 // A registry entry without its document is a missing website, not a server error.
 async function published(siteId: string) {
   try {
-    return publicProject(await readProject(siteId));
+    return await readPublicProject(siteId);
   } catch (error) {
     if (error instanceof StoreError && error.status === 404) return null;
     throw error;

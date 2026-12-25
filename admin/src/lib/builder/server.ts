@@ -8,6 +8,7 @@ import {
   HEADING_SCALES,
   CONTAINER_WIDTHS,
 } from "./style-presets";
+import { COLOR_PALETTES, PALETTE_MODES } from "./palettes";
 import { connectedContent } from "./inline-content";
 import {
   actionsSchema,
@@ -31,6 +32,7 @@ import postgres from "postgres";
 import { z } from "zod";
 import { seedProject } from "./seed";
 import { definition } from "./catalog";
+import { staffApi } from "./staff-areas";
 import { separateLayoutMenus } from "./menus";
 import { normalizeProject, preparePages } from "./workflows";
 import { LOCALES } from "./i18n";
@@ -348,6 +350,8 @@ const schema = z.object({
   style: z
     .object({
       preset: z.string().max(40).optional(),
+      palette: z.enum(COLOR_PALETTES.map((c) => c.id)).optional(),
+      paletteMode: z.enum(PALETTE_MODES).optional(),
       surface: z.union([z.literal(""), z.string().regex(/^#[0-9a-f]{6}$/i)]).optional(),
       muted: z.union([z.literal(""), z.string().regex(/^#[0-9a-f]{6}$/i)]).optional(),
       radius: z.number().int().min(0).max(40).optional(),
@@ -732,6 +736,9 @@ export async function authorizeWrite(
     if (!verified) throw new StoreError("Sign in before editing.", 401);
     identity = verified;
   }
+  // Staff of a client: only the parts the client has opened, everything else is closed.
+  if (identity.areas && !staffApi(new URL(request.url).pathname, request.method, identity.areas))
+    throw new StoreError("Your account does not include this part of the website.", 403);
   if (ownerOnly === true && identity.role !== "super-admin")
     throw new StoreError("Only the super admin can access this feature.", 403);
   if (ownerOnly === "design" && identity.role === "client")

@@ -2,6 +2,7 @@ import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { withDoc } from "../doc-store";
 import { StoreError } from "../server";
+import { sharedToken, telegramApi } from "../crm/telegram";
 import { unseal } from "../social/accounts";
 import { approvalsStore } from "./store";
 
@@ -15,18 +16,20 @@ export interface SiteBot {
   token: string;
   chatId: string;
   botName: string;
+  shared: boolean;
 }
 // Reads the CRM bot (read-only; the CRM module owns this document).
 export async function siteBot(siteId: string): Promise<SiteBot | null> {
-  const doc = await withDoc<{ token?: string; chatId?: string; botName?: string }, { token?: string; chatId?: string; botName?: string }>(
+  const doc = await withDoc<{ token?: string; chatId?: string; botName?: string; shared?: boolean }, { token?: string; chatId?: string; botName?: string; shared?: boolean }>(
     `crm-telegram:${siteId}`,
     () => ({}),
-    (d) => ({ token: d.token, chatId: d.chatId, botName: d.botName }),
+    (d) => ({ token: d.token, chatId: d.chatId, botName: d.botName, shared: d.shared }),
     false,
   );
+  if (doc.shared) return sharedToken() ? { token: sharedToken(), chatId: doc.chatId || "", botName: "Telegram", shared: true } : null;
   if (!doc.token) return null;
   try {
-    return { token: unseal(doc.token), chatId: doc.chatId || "", botName: doc.botName || "" };
+    return { token: unseal(doc.token), chatId: doc.chatId || "", botName: doc.botName || "", shared: false };
   } catch {
     return null; // the hosting secret changed: the owner pastes the token again
   }
@@ -76,7 +79,7 @@ function botTransport(token: string): Transport {
   };
   const request = async (method: string, init: RequestInit, timeout = 10000) => {
     try {
-      return await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+      return await fetch(`${telegramApi()}/bot${token}/${method}`, {
         method: "POST",
         ...init,
         signal: AbortSignal.timeout(timeout),
@@ -106,7 +109,7 @@ function botTransport(token: string): Transport {
       if (!/^[\w./-]{1,200}$/.test(filePath)) throw new StoreError("Telegram file path is invalid.");
       let response: Response;
       try {
-        response = await fetch(`https://api.telegram.org/file/bot${token}/${filePath}`, {
+        response = await fetch(`${telegramApi()}/file/bot${token}/${filePath}`, {
           signal: AbortSignal.timeout(20000),
           cache: "no-store",
         });

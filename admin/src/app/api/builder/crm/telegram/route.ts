@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { errorResponse, readJson, StoreError } from "@/lib/builder/server";
 import { crmAccess } from "@/lib/builder/crm/access";
+import { adminBase } from "@/lib/builder/approvals/hooks";
+import { connectLinks, releaseSite } from "@/lib/builder/telegram-shared";
 import {
   CHAT_PATTERN,
   detectChats,
@@ -17,7 +19,7 @@ const tests = new Map<string, number[]>();
 function limitTests(siteId: string) {
   const now = Date.now();
   const recent = (tests.get(siteId) || []).filter((t) => now - t < 60_000);
-  if (recent.length >= 5) throw new StoreError("Too many test messages. Wait a minute.", 429);
+  if (recent.length >= 5) throw new StoreError("Too many tries. Wait a minute.", 429);
   recent.push(now);
   tests.set(siteId, recent);
 }
@@ -45,22 +47,28 @@ export async function PUT(request: Request) {
       .strict()
       .safeParse(await readJson(request, 4000));
     if (!parsed.success) throw new StoreError(parsed.error.issues[0]?.message || "Check the settings.");
-    return Response.json(await saveTelegram(site.id, parsed.data));
+    const status = await saveTelegram(site.id, parsed.data);
+    // Disconnected, or an own bot instead of the shared one.
+    if (!status.shared) await releaseSite(site.id);
+    return Response.json(status);
   } catch (error) {
     return errorResponse(error);
   }
 }
 // {action:"test"} sends a test message (with the typed token/chat, or the saved ones);
-// {action:"detect"} lists chats that wrote to the bot, to fill in the chat id.
+// {action:"detect"} lists chats that wrote to the bot, to fill in the chat id;
+// {action:"link"} makes the one-time links that connect a chat to the shared bot.
 export async function POST(request: Request) {
   try {
     const { site } = await crmAccess(request);
     const parsed = z
-      .object({ action: z.enum(["test", "detect"]), token: token.optional(), chatId: chatId.optional() })
+      .object({ action: z.enum(["test", "detect", "link"]), token: token.optional(), chatId: chatId.optional() })
       .strict()
       .safeParse(await readJson(request, 4000));
     if (!parsed.success) throw new StoreError(parsed.error.issues[0]?.message || "Check the settings.");
-    limitTests(site.id);
+    limitTests(parsed.data.action === "link" ? `${site.id}:link` : site.id);
+    if (parsed.data.action === "link")
+      return Response.json(await connectLinks(site.id, adminBase(request)), { headers: { "Cache-Control": "no-store" } });
     if (parsed.data.action === "detect")
       return Response.json({ chats: await detectChats(site.id, parsed.data.token || undefined) });
     await sendTelegram(

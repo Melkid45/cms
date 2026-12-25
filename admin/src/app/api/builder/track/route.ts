@@ -5,7 +5,7 @@ import {
   readJson,
   StoreError,
 } from "@/lib/builder/server";
-import { readSiteProject } from "@/lib/builder/products/public";
+import { readPublicProject } from "@/lib/builder/products/public";
 import { readRegistry } from "@/lib/builder/sites";
 import { sessionIdentity } from "@/lib/builder/auth";
 import { siteSuspended } from "@/lib/builder/billing";
@@ -73,7 +73,7 @@ async function siteInfo(siteId: string) {
   };
   if (exists) {
     // Product pages built from the catalogue count as pages (lib/builder/products).
-    const project = await readSiteProject(siteId);
+    const project = await readPublicProject(siteId);
     let host = "";
     try {
       host = new URL(project.website?.url || "").host;
@@ -82,11 +82,7 @@ async function siteInfo(siteId: string) {
       ...info,
       timeZone: project.website?.timeZone || "UTC",
       host: host.replace(/^www\./, ""),
-      pages: new Set(
-        project.pages
-          .filter((p) => !p.deletedAt && p.status === "Published" && p.published)
-          .map((p) => p.id),
-      ),
+      pages: new Set(project.pages.map((p) => p.id)),
       live: !(await siteSuspended(siteId)),
     };
   }

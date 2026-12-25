@@ -8,7 +8,6 @@ import {
   Clock3,
   Copy,
   ExternalLink,
-  Globe,
   Loader2,
   RefreshCw,
   Trash2,
@@ -28,6 +27,8 @@ type Data = {
   domains: DomainView[];
   provider: "local" | "vercel";
   live: boolean;
+  // Runs on our own server: DNS records only, certificates are issued by it.
+  own: boolean;
   max: number;
 };
 const STATUS: Record<DomainStatus, { label: string; text: string; tone: string; icon: typeof Clock3 }> = {
@@ -170,7 +171,7 @@ const GUIDES: { name: string; steps: string[] }[] = [
     steps: [
       "Open dash.cloudflare.com → your domain → DNS → Records → Add record.",
       "Create each record from the list. For “@” type @, for www type www.",
-      "Set Proxy status to “DNS only” (grey cloud) for the A and CNAME records until the status here is “Connected”: the hosting must see the domain directly to issue the HTTPS certificate.",
+      "Set Proxy status to “DNS only” (grey cloud) for these records until the status here is “Connected”: the hosting must see the domain directly to issue the HTTPS certificate.",
       "After that you may switch the proxy on (orange cloud), but then set SSL/TLS → Overview → “Full (strict)”. “Flexible” causes an endless redirect loop.",
     ],
   },
@@ -178,7 +179,7 @@ const GUIDES: { name: string; steps: string[] }[] = [
     name: "Namecheap",
     steps: [
       "Domain List → Manage → Advanced DNS → Add new record.",
-      "A Record: Host @, Value from the list. CNAME Record: Host www. TXT Record: Host as shown.",
+      "Add each record from the list with its type: Host @, Host www and the TXT record, exactly as shown.",
       "Remove the default “URL Redirect Record” and “parkingpage” CNAME if they exist.",
     ],
   },
@@ -187,14 +188,14 @@ const GUIDES: { name: string; steps: string[] }[] = [
     steps: [
       "My Products → your domain → DNS → Manage DNS → Add New Record.",
       "Edit the existing A record “@” (“Parked”) to the value from the list instead of adding a second one.",
-      "Replace the existing CNAME “www” with the value from the list.",
+      "Delete the existing CNAME “www”, then add “www” from the list.",
     ],
   },
   {
     name: "Other registrars",
     steps: [
       "Find “DNS”, “DNS zone” or “Name server records” in the domain settings.",
-      "Some panels want the full name (www.zcena.com) instead of “www”, or an empty field instead of “@”.",
+      "Some panels want the full name (www.yourcompany.com) instead of “www”, or an empty field instead of “@”.",
     ],
   },
 ];
@@ -642,30 +643,25 @@ export default function DomainSettings() {
     >
       {data && data.domains.length < data.max && (
         <form
-          className="rounded-xl border bg-white p-6"
+          className="rounded-2xl bg-[#f5f5f5] p-5 sm:p-7"
           onSubmit={async (e) => {
             e.preventDefault();
             if (await act(input, "add")) setInput("");
           }}
         >
-          <div className="flex items-center gap-3">
-            <Globe className="size-5 text-neutral-500" />
-            <div>
-              <h2 className="font-semibold">
-                {data.domains.length ? "Add another domain" : "Connect your domain"}
-              </h2>
-              <p className="mt-1 text-sm text-neutral-500">
-                Buy the domain at any registrar first. Enter it without https:// and www: www is
-                connected automatically.
-              </p>
-            </div>
-          </div>
+          <h2 className="text-2xl font-semibold tracking-tight">
+            {data.domains.length ? "Add another domain" : "Connect your domain"}
+          </h2>
+          <p className="mt-2 text-base text-neutral-600">
+            Enter the domain you own. We show which records to set, the rest is automatic, www included.
+          </p>
           <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:items-end">
             <div className="flex-1 space-y-2">
               <Label htmlFor="domain-input">Your domain</Label>
               <Input
                 id="domain-input"
-                placeholder="zcena.com"
+                placeholder="yourcompany.com"
+                className="bg-[#fff]!"
                 autoComplete="off"
                 autoCapitalize="none"
                 spellCheck={false}
@@ -696,10 +692,10 @@ export default function DomainSettings() {
         />
       ))}
       {data && (
-        <p className="text-xs leading-5 text-neutral-500">
+        <p className="text-sm text-neutral-600">
           Until a domain is connected the website stays available at /site/{data.site.key}/. A
           domain can belong to one website only.
-          {data.provider === "local" ? " Development mode: DNS is checked, the hosting is not changed." : ""}
+          {data.provider === "local" && !data.own ? " Development mode: DNS is checked, the hosting is not changed." : ""}
         </p>
       )}
     </AdminPanel>

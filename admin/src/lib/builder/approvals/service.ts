@@ -71,7 +71,7 @@ export async function overview(siteId: string, isOwner: boolean, baseUrl: string
       connected: data.settings.testMode || (!!bot?.token && !!bot.chatId),
       botName: data.settings.testMode ? "@test_approvals_bot (test mode)" : bot?.botName || "",
       chatId: data.settings.testMode ? TEST_CHAT : bot?.chatId || "",
-      mode: data.telegram.webhook ? "webhook" : data.telegram.poller && Date.parse(data.telegram.poller.until) > Date.now() ? "polling" : "off",
+      mode: data.telegram.webhook || (bot?.shared && !data.settings.testMode) ? "webhook" : data.telegram.poller && Date.parse(data.telegram.poller.until) > Date.now() ? "polling" : "off",
       webhookUrl: isOwner ? `${baseUrl.replace(/\/$/, "")}/api/telegram/approvals/${siteId}/${secrets.path}` : undefined,
       testSecret: isOwner && data.settings.testMode ? secrets.header : undefined,
       publicUrl,
@@ -534,6 +534,7 @@ export async function pollOnce(siteId: string, pollerId: string, wait = 20) {
   });
   const target = await transportFor(siteId, data.settings.testMode);
   if (!target) throw new StoreError("Connect the website's Telegram bot first (CRM → Settings).", 409);
+  if (!data.settings.testMode) await ownBotOnly(siteId);
   const updates = await target.transport.call<TgUpdate[]>("getUpdates", {
     offset: data.telegram.offset,
     timeout: target.transport.mock ? 0 : Math.max(0, Math.min(wait, 25)),
@@ -553,11 +554,17 @@ export async function stopPolling(siteId: string, pollerId: string) {
   });
 }
 
+// The shared bot has one address for all websites; a single website must not move or read it.
+async function ownBotOnly(siteId: string) {
+  if ((await siteBot(siteId))?.shared) throw new StoreError("The shared bot is already connected. Nothing to set up here.", 409);
+}
+
 // Webhook on/off. setWebhook needs a public https address (Telegram requirement).
 export async function setWebhook(siteId: string, baseUrl: string, on: boolean) {
   const data = await readApprovals(siteId);
   const target = await transportFor(siteId, data.settings.testMode);
   if (!target) throw new StoreError("Connect the website's Telegram bot first (CRM → Settings).", 409);
+  if (!data.settings.testMode) await ownBotOnly(siteId);
   if (on) {
     if (!/^https:\/\//.test(baseUrl))
       throw new StoreError("Telegram needs a public https address. Set the Website URL / NEXT_PUBLIC_SITE_URL first.", 409);

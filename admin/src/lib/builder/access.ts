@@ -1,3 +1,4 @@
+import type { StaffArea } from "./staff-areas";
 // super-admin: everything. designer: builds and edits the design of assigned websites.
 // client: content of assigned websites only.
 export type Role = "super-admin" | "designer" | "client";
@@ -15,6 +16,8 @@ export interface Identity {
   role: Role;
   version: number;
   scope?: AccessScope;
+  // Staff of a client (role "client"): only these parts of the website (staff-areas.ts).
+  areas?: StaffArea[];
 }
 // The first website keeps id "default"; clients created before multi-site support keep access to it.
 export const legacySiteId = "default";
@@ -35,7 +38,7 @@ export function canAccessSite(
 // Screens a designer may open in addition to the client ones.
 export function designerRoute(path: string) {
   return (
-    (clientRoute(path) && !crmRoute(path) && path !== "/dashboard/chat") ||
+    (clientRoute(path) && !crmRoute(path) && !["/dashboard/chat", "/dashboard/staff", "/dashboard/deliveries"].includes(path)) ||
     path.startsWith("/dashboard/pages") ||
     path === "/dashboard/layout" ||
     path === "/dashboard/content" ||
@@ -68,6 +71,9 @@ export function clientRoute(path: string) {
     path === "/dashboard/chat" ||
     path === "/dashboard/shop-orders" ||
     path === "/dashboard/shop-delivery" ||
+    path === "/dashboard/order-steps" ||
+    path === "/dashboard/deliveries" ||
+    path === "/dashboard/staff" ||
     // Product catalogue of the website (no customer data: designers too).
     path === "/dashboard/catalog" ||
     path === "/dashboard/photos" ||
@@ -84,8 +90,12 @@ export function clientRoute(path: string) {
     // Onboarding autopilot: the client follows their own website's consultation/review.
     path === "/dashboard/onboarding" ||
     path.startsWith("/dashboard/onboarding/") ||
+    // The admin as an app on the phone, notifications.
+    path === "/dashboard/app" ||
     path === "/dashboard/settings" ||
     path === "/dashboard/settings/shared" ||
+    // The client connects their own domain.
+    path === "/dashboard/settings/domain" ||
     path === "/dashboard/settings/client"
   );
 }

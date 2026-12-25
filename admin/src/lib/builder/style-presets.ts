@@ -20,6 +20,9 @@ export type ButtonShape = (typeof BUTTON_SHAPES)[number];
 export interface SiteStyle {
   // Preset the values came from (informational: the values below are what renders).
   preset?: string;
+  // Colour palette the colours came from and how its 60% colour is used (lib/builder/palettes.ts).
+  palette?: string;
+  paletteMode?: "light" | "full";
   // Palette colours not covered by the brand colours (#rrggbb). Empty = derived from the brand.
   surface?: string;
   muted?: string;
@@ -191,8 +194,9 @@ export function styleVars(style?: SiteStyle, bg?: string): Record<string, string
   if (hex(style.buttonColor)) {
     const c = style.buttonColor!;
     vars["--color-button"] = c;
-    vars["--color-interactive"] = c;
-    vars["--color-button-text"] = contrast(c, "#ffffff") >= contrast(c, "#000000") ? "#ffffff" : "#000000";
+    // A palette accent can be too pale for links on the page: links then keep the text colour.
+    if (!style.palette || !hex(bg) || contrast(c, bg!) >= 4.5) vars["--color-interactive"] = c;
+    vars["--color-button-text"] = contrast(c, "#ffffff") >= (style.palette ? 4.5 : contrast(c, "#000000")) ? "#ffffff" : "#000000";
     vars["--color-button-hover"] = `color-mix(in srgb, ${c} 85%, white)`;
   }
   if (style.headingScale && HEADING_SCALE[style.headingScale] !== undefined)

@@ -4,7 +4,7 @@ import { Check, Globe } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { clearCurrentSite, setCurrentSite } from "@/lib/builder/site-client";
 import { confirmEditorLeave } from "@/components/builder/use-page-draft";
-import type { Site } from "@/lib/builder/sites";
+import type { Company, Site } from "@/lib/builder/sites";
 
 export const initialsOf = (name: string) =>
   name
@@ -17,13 +17,17 @@ export const initialsOf = (name: string) =>
     .join("")
     .toUpperCase() || "W";
 
+// The same screen of another website; one product, page or contact exists only on its own website.
+function sameScreen(pathname: string) {
+  const [, , part, item] = pathname.split("/");
+  if (part === "pages" || part === "catalog" || (part === "crm" && !["pipeline", "tasks"].includes(item))) return `/dashboard/${part}`;
+  return ["clients", "orders", "onboarding", "billing", "team"].includes(part) ? "/dashboard/website" : pathname;
+}
 // Switches the remembered website and reloads, so every screen starts from its data.
 export function switchSite(id: string, pathname: string) {
   if (!confirmEditorLeave()) return;
   setCurrentSite(id);
-  window.location.assign(
-    pathname.startsWith("/dashboard/pages/") ? "/dashboard/pages" : pathname,
-  );
+  window.location.assign(sameScreen(pathname));
 }
 
 // Owner: leaves the client and goes back to the studio (clients table). A full reload,
@@ -38,11 +42,14 @@ export function exitClient(to = "/dashboard/clients") {
 // a client or designer sees their own). No popup: it opens under the website card.
 export function SitePicker({
   sites,
+  companies,
   current,
   pathname,
   onClose,
 }: {
   sites: Site[];
+  // Given when the websites belong to several companies: the company is then written under the name.
+  companies?: Company[];
   current?: string;
   pathname: string;
   onClose: () => void;
@@ -65,7 +72,7 @@ export function SitePicker({
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm">{site.name}</span>
             <span className="block truncate text-xs text-neutral-500">
-              /site/{site.key}
+              {companies?.find((company) => company.id === site.companyId)?.name ?? `/site/${site.key}`}
             </span>
           </span>
           {site.id === current && <Check className="size-4 shrink-0" />}

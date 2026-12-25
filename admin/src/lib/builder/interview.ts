@@ -1,7 +1,7 @@
 // Scripted onboarding interview (shared by the public chat page and the server).
 // When an AI key is enabled later, the assistant may add follow-up questions; this script
 // stays the baseline so the flow always works without paid services.
-export type QuestionKind = "text" | "textarea" | "choice" | "multi" | "file";
+export type QuestionKind = "text" | "company" | "textarea" | "choice" | "multi" | "file";
 export interface Question {
   id: string;
   kind: QuestionKind;
@@ -20,8 +20,9 @@ export const interview: Question[] = [
   },
   {
     id: "business",
-    kind: "text",
-    text: "What is the name of your business?",
+    kind: "company",
+    text: "Which company is the website for?",
+    hint: "With a registration number we fill in the name and address (Latvia, Estonia). Or enter only the name.",
   },
   {
     id: "about",
@@ -139,6 +140,7 @@ export function buildBrief(input: {
   answers: Answers;
   contact: { name: string; email: string; phone?: string };
   files: { name: string }[];
+  company?: { name: string; number: string; address: string };
 }) {
   const a = input.answers;
   const list = (value = "") =>
@@ -152,6 +154,7 @@ export function buildBrief(input: {
   lines.push(
     `Client: ${input.contact.name} · ${input.contact.email}${input.contact.phone ? ` · ${input.contact.phone}` : ""}`,
   );
+  if (input.company) lines.push(`Company: ${input.company.name}, No. ${input.company.number}, ${input.company.address}`);
   lines.push("");
   lines.push("1. Business");
   lines.push(a.about || "—");

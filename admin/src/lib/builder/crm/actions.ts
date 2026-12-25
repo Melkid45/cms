@@ -150,7 +150,7 @@ export async function crmTeam(site: Site): Promise<TeamMember[]> {
   return [
     { id: owner.id, name: owner.name },
     ...accounts
-      .filter((a) => !a.disabled && a.role === "client" && canAccessSite(a, site))
+      .filter((a) => !a.disabled && a.role === "client" && canAccessSite(a, site) && (!a.areas || a.areas.includes("customers")))
       .map((a) => ({ id: a.id, name: a.name || a.email })),
   ];
 }

@@ -96,6 +96,16 @@
   white-space: pre-wrap;
   align-self: flex-start;
 }
+.message a {
+  color: inherit;
+  text-decoration: underline;
+}
+.ai {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 12px;
+  color: #5b5f69;
+}
 .mine {
   background: var(--chat);
   color: var(--chat-text);

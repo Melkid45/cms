@@ -2,8 +2,11 @@ import "server-only";
 import { z } from "zod";
 import { StoreError } from "../server";
 import { aiTranscribe, aiEnabled } from "../ai";
+import { checkRecording } from "../voice";
 import { createCompany, createSite } from "../sites";
 import { notifyTeam } from "../notifications";
+import { linkOrder, setOrderLive, setOrderTask } from "../orders";
+import { briefText } from "./brief-text";
 import type { Onboarding } from "./shared";
 import { type Actor, changeRecord, logAi, logEvent, newId, newToken, onboardingStore, readRecord } from "./store";
 import { answer, confirmBrief, importSite, saveBrief, setLang, viewOf, writeBrief } from "./consult";
@@ -54,6 +57,7 @@ export async function createOnboarding(input: {
     if (data.items.length >= 2000) throw new StoreError("Too many onboarding records.", 503);
     data.items.unshift(record);
   });
+  if (input.orderId) await linkOrder(input.orderId, { onboardingId: record.id }, "Consultation started").catch(() => undefined);
   return { record, token };
 }
 // Super admin: a new company + website (blank sample site) + onboarding, e.g. for a client
@@ -145,11 +149,12 @@ async function runActionInner(id: string, input: z.infer<typeof onboardingAction
       break;
     case "confirm-brief": {
       const record = await confirmBrief(id, by);
+      if (record.orderId) await setOrderTask(record.orderId, briefText(record)).catch(() => undefined);
       await notifyTeam({
         kind: "order-action",
-        title: `${record.business}: brief confirmed`,
-        text: "The client finished the consultation; the draft website is being built.",
-        href: `/dashboard/onboarding/${id}`,
+        title: `${record.business}: task is ready`,
+        text: `${record.brief?.summary ?? ""} The draft website is being built.`.trim().slice(0, 300),
+        href: record.orderId ? `/dashboard/orders/${record.orderId}` : `/dashboard/onboarding/${id}`,
       }).catch(() => undefined);
       await buildDraft(id, by);
       break;
@@ -173,6 +178,7 @@ async function runActionInner(id: string, input: z.infer<typeof onboardingAction
       const record = await readRecord(id);
       if (actor.kind === "customer" && record.test) throw new StoreError("This is a test website; the team publishes it.", 403);
       await publishSite(id, by);
+      if (record.orderId) await setOrderLive(record.orderId).catch(() => undefined);
       break;
     }
     case "new-link": {
@@ -198,8 +204,7 @@ async function runActionInner(id: string, input: z.infer<typeof onboardingAction
 export async function transcribe(id: string, audio: Buffer, language?: string) {
   const record = await readRecord(id);
   if (!record.mock && !aiEnabled()) throw new StoreError("Voice answers need AI, which is switched off on this server.", 503);
-  if (audio.length < 1000 || audio.subarray(0, 4).toString("ascii") !== "RIFF" || audio.subarray(8, 12).toString("ascii") !== "WAVE")
-    throw new StoreError("Send a WAV recording.");
+  checkRecording(audio);
   const seconds = Math.round(audio.length / 32000);
   const result = await aiTranscribe({
     audio,

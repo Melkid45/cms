@@ -23,6 +23,11 @@ import {
 import { chooseWay, livePlan } from "@/lib/builder/delivery-plan";
 import { countryName, wayText } from "@/lib/builder/delivery-ways";
 import { zoneForAddress } from "@/lib/builder/shop-zones";
+import { orderCode, orderLinkBase, readFlow } from "@/lib/builder/order-flow";
+import { flowText } from "@/lib/builder/order-flow-shared";
+import { adminBase } from "@/lib/builder/approvals/hooks";
+import { buyerBotReady, buyerLink } from "@/lib/builder/telegram-shared";
+import { shopOf, whatsappOffered } from "@/lib/builder/whatsapp";
 import { lookupCompany } from "@/lib/builder/lv-register";
 import { formMessage, uiText } from "@/lib/builder/i18n";
 export const runtime = "nodejs";
@@ -77,18 +82,33 @@ const schema = z.object({
   // Sent by the instant checkout popup (no cart): the order is placed from the page the buyer is on.
   via: z.literal("popup").optional(),
 });
+// Where this shop can really write to a buyer: only these are offered in the checkout.
+async function buyerChannels(siteId: string, project: Awaited<ReturnType<typeof publishedSite>>, request: Request) {
+  const [flow, site] = [await readFlow(siteId), (await readRegistry()).sites.find((s) => s.id === siteId)];
+  if (!flow.messages || !site) return [];
+  const shop = shopOf(siteId, project, flow.on ? await orderLinkBase(site, request.headers) : "");
+  const [whatsapp, telegram] = await Promise.all([whatsappOffered(shop, after), buyerBotReady(adminBase(request))]);
+  return [...(whatsapp ? (["whatsapp"] as const) : []), ...(telegram ? (["telegram"] as const) : [])];
+}
 async function publishedSite(siteId: string) {
   const site = (await readRegistry()).sites.find((s) => s.id === siteId);
   if (!site) throw new StoreError("Form unavailable.", 404);
   // Pages as visitors see them: product prices, options and pages come from the catalogue.
   return readSiteProject(siteId, site.key);
 }
+// Address of the buyer's order page, when the shop uses it (order-flow.ts).
+async function orderLink(siteId: string, order: Parameters<typeof orderCode>[0], headers: Headers) {
+  if (!(await readFlow(siteId)).on) return "";
+  const site = (await readRegistry()).sites.find((s) => s.id === siteId);
+  return site ? (await orderLinkBase(site, headers)) + orderCode(order) : "";
+}
 // Delivery zones of the website's delivery block (contact-v20), for the checkout's zone
 // choice. Public data that is already shown on the delivery page.
 export async function GET(request: Request) {
   try {
     const url = new URL(request.url);
-    const project = await publishedSite(url.searchParams.get("site") || "");
+    const siteId = url.searchParams.get("site") || "";
+    const project = await publishedSite(siteId);
     const found = deliveryZones(project, url.searchParams.get("locale") || "");
     return Response.json(
       {
@@ -104,6 +124,7 @@ export async function GET(request: Request) {
         places: found?.places || [],
         pickup: found?.pickup || null,
         shop: project.brand.name,
+        notify: await buyerChannels(siteId, project, request),
       },
       { headers: { "Cache-Control": "no-store" } },
     );
@@ -124,6 +145,9 @@ export async function POST(request: Request) {
       return Response.json({ ok: true, message: "Thank you." });
     if (!validateFormToken(input.token, input.pageId, input.site))
       throw new StoreError("Please reload the page and try again.", 403);
+    const siteProject = input.notify && (await publishedSite(input.site));
+    // Only a way that works now; the choice may have been on an old page.
+    const notify = siteProject && (await buyerChannels(input.site, siteProject, request)).find((way) => way === input.notify);
     const plan = await livePlan(input.site);
     if (!plan && input.delivery.method === "delivery" && !input.delivery.address)
       throw new StoreError("Please fill in all required fields.");
@@ -238,7 +262,7 @@ export async function POST(request: Request) {
           : { method: "pickup", address: "" },
       comment: input.comment,
       consents: input.consents,
-      ...(input.notify ? { notify: input.notify } : {}),
+      ...(notify ? { notify } : {}),
       ...(popup ? { via: "popup" as const } : {}),
     });
     // CRM: contact, in-app and Telegram notification, after the response.
@@ -249,7 +273,9 @@ export async function POST(request: Request) {
       project.forms?.recipient || "",
       project.brand.name,
     );
+    const link = await orderLink(input.site, order, request.headers).catch(() => "");
     const buyerEmail = await confirmToBuyer(input.site, order, project.brand.name, {
+      link: link && flowText(locale).say.follow + link,
       email: project.website?.contactEmail,
       phone: project.website?.phone,
     });
@@ -267,6 +293,10 @@ export async function POST(request: Request) {
       zone,
       total,
       currency,
+      // Lets this browser put the order into the buyer's account (api/shop/account, claim).
+      claim: orderCode(order),
+      ...(link ? { link, linkText: flowText(locale).follow } : {}),
+      ...(notify === "telegram" ? { telegram: await buyerLink(input.site, order.flow?.key, adminBase(request)).catch(() => "") } : {}),
       message: uiText(locale).orderSent.replace("{n}", String(order.number)),
     });
   } catch (error) {

@@ -13,6 +13,17 @@ function textOn(color: string) {
   const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
   return r * 0.299 + g * 0.587 + b * 0.114 > 160 ? "#15171c" : "#fff";
 }
+// Links of the AI answers (the server lets through only links of this website).
+const Linked = ({ text }: { text: string }) =>
+  text.split(/(https?:\/\/[^\s<>"')]*[^\s<>"').,;:!?])/).map((part, i) =>
+    i % 2 ? (
+      <a key={i} href={part}>
+        {part.replace(/^https?:\/\/(www\.)?/, "")}
+      </a>
+    ) : (
+      part
+    ),
+  );
 export function SiteChat({ siteId, page, locale, color }: { siteId: string; page: string; locale: string; color: string }) {
   const t = chatTexts(locale);
   const storage = `cms-chat:${siteId}`;
@@ -132,7 +143,8 @@ export function SiteChat({ siteId, page, locale, color }: { siteId: string; page
           <div className={styles.message}>{t.hello}</div>
           {messages.map((m) => (
             <div key={m.id} className={`${styles.message} ${m.mine ? styles.mine : ""}`}>
-              {m.text}
+              {m.ai && <span className={styles.ai}>{t.ai}</span>}
+              {m.ai ? <Linked text={m.text} /> : m.text}
             </div>
           ))}
         </div>

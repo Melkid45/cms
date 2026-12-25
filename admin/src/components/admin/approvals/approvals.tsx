@@ -263,16 +263,16 @@ function SettingsPanel({ data, onChange }: { data: ApprovalsOverview; onChange: 
         <h2 className="font-semibold">Telegram</h2>
         {t.connected ? (
           <p className="mt-1 text-sm text-neutral-600">
-            Items go to {t.botName || "your bot"}, chat {t.chatId}.{" "}
+            Items go to {t.botName || "your bot"}.{" "}
             {data.isOwner && <span className="text-neutral-400">Connection: {t.mode === "off" ? "not receiving button presses yet" : t.mode}.</span>}
           </p>
         ) : (
           <p className="mt-1 text-sm text-neutral-600">
-            Connect your own bot in{" "}
+            Connect it in{" "}
             <Link href="/dashboard/settings/crm" className="underline underline-offset-4">
               CRM settings
             </Link>{" "}
-            (bot token + chat). The approvals use the same bot.
+            and prepared posts will come there too.
           </p>
         )}
         {t.lastError && <p className="mt-2 text-sm text-red-700">{t.lastError}</p>}

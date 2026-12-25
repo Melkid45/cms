@@ -1,5 +1,5 @@
 import "server-only";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { withDoc } from "./doc-store";
 import { definition } from "./catalog";
 import { collectionItems } from "./collections";
@@ -9,6 +9,7 @@ import { uiText } from "./i18n";
 import { catalogProductNamed, catalogProductOf } from "./products/apply";
 import { parsePlaces } from "./shop-zones";
 import type { Project, Section, TemplateNode } from "./types";
+import type { OrderFlow } from "./order-flow-shared";
 
 // Shop orders without online payment (Zcena): the visitor's cart is priced again here from
 // the published page content (product cards, product page, configurator), never from the
@@ -85,6 +86,10 @@ export interface ShopOrder {
   email: "none" | "sent" | "failed";
   note: string;
   history: { at: string; status: ShopStatus }[];
+  // Buyer's order page, courier, documents (order-flow.ts).
+  flow?: OrderFlow;
+  // The buyer's account (customers.ts); "" = nobody's yet, missing = placed before accounts were linked.
+  customerId?: string;
 }
 type OrdersDoc = { next: number; items: ShopOrder[] };
 const docId = (siteId: string) => `shop-orders:${siteId}`;
@@ -358,11 +363,13 @@ export const zonePrice = (zone: DeliveryZone, subtotal: number) =>
     : Math.round(zone.price * 100) / 100;
 
 // ---------------------------------------------------------------- storage
+// Key of the buyer's order page: 128 random bits, it opens one order only.
+export const newOrderKey = () => randomBytes(16).toString("base64url");
 export const listShopOrders = (siteId: string) =>
   withDoc(docId(siteId), empty, (data) => data.items, false);
 export async function createShopOrder(
   siteId: string,
-  input: Omit<ShopOrder, "id" | "number" | "createdAt" | "updatedAt" | "revision" | "status" | "email" | "note" | "history">,
+  input: Omit<ShopOrder, "id" | "number" | "createdAt" | "updatedAt" | "revision" | "status" | "email" | "note" | "history" | "flow">,
 ) {
   const now = new Date().toISOString();
   return withDoc(docId(siteId), empty, (data) => {
@@ -379,6 +386,8 @@ export async function createShopOrder(
       email: "none",
       note: "",
       history: [{ at: now, status: "new" }],
+      flow: { key: newOrderKey() },
+      customerId: "",
     };
     data.items.unshift(order);
     return order;
@@ -404,12 +413,29 @@ export const updateShopOrder = (
     if (patch.status && patch.status !== order.status) {
       order.status = patch.status;
       order.history.push({ at: now, status: patch.status });
+      // The courier is visible only on the way.
+      if (order.flow) delete order.flow.courier;
     }
     if (patch.note !== undefined) order.note = patch.note;
     if (patch.email) order.email = patch.email;
     if (patch.buyerEmail) order.buyerEmail = patch.buyerEmail;
     order.revision++;
     order.updatedAt = now;
+    return order;
+  });
+// A change by the order flow. Without a revision (courier position) nothing that is being edited gets stale.
+export const changeShopOrder = (siteId: string, id: string, revision: number | null, change: (order: ShopOrder & { flow: OrderFlow }, now: string) => void) =>
+  withDoc(docId(siteId), empty, (data) => {
+    const order = data.items.find((o) => o.id === id);
+    if (!order) throw new StoreError("Order not found.", 404);
+    if (revision !== null && revision !== order.revision) throw new StoreError("This order was updated elsewhere. Refresh first.", 409);
+    order.flow ??= { key: newOrderKey() };
+    const now = new Date().toISOString();
+    change(order as ShopOrder & { flow: OrderFlow }, now);
+    if (revision !== null) {
+      order.revision++;
+      order.updatedAt = now;
+    }
     return order;
   });
 export const deleteShopOrders = (siteId: string, ids: string[]) =>
@@ -479,7 +505,7 @@ export async function confirmToBuyer(
   siteId: string,
   order: ShopOrder,
   shopName: string,
-  contact: { email?: string; phone?: string },
+  contact: { email?: string; phone?: string; link?: string },
 ): Promise<NonNullable<ShopOrder["buyerEmail"]>> {
   if (!order.customer.email) return "none";
   const t = uiText(order.locale);
@@ -508,6 +534,7 @@ export async function confirmToBuyer(
         delivery,
         `${t.total}: ${money(order.total ?? order.subtotal, order.currency)}`,
         "",
+        ...(contact.link ? [contact.link, ""] : []),
         name,
         [contact.phone, contact.email].filter(Boolean).join(" · "),
       ].join("\n"),

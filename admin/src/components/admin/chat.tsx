@@ -7,6 +7,7 @@ import { useProject } from "@/lib/builder/client";
 import { withSite } from "@/lib/builder/site-client";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { AdminPanel, Segmented } from "./admin-panel";
 
 // Website chat for the team (lib/builder/chat.ts): conversations on the left, one open on the right.
@@ -116,7 +117,9 @@ export function Chat() {
     }
   }, []);
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial fetch
+    // A pressed phone notification opens its conversation.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the address is known only in the browser
+    setOpen(new URLSearchParams(window.location.search).get("open") || "");
     void run();
     const timer = window.setInterval(() => document.visibilityState === "visible" && void run(), 4000);
     return () => window.clearInterval(timer);
@@ -143,7 +146,7 @@ export function Chat() {
     if (!text.trim() || busy) return;
     if (await act({ action: "reply", id: open, text: text.trim() })) setText("");
   }
-  const settings = (on: boolean, lang: string) => act({ action: "settings", on, lang, revision: data!.revision });
+  const settings = (on: boolean, lang: string, ai?: boolean) => act({ action: "settings", on, lang, ai, revision: data!.revision });
   const site = project?.languages?.default ?? "en";
   const firstLanguage = data?.lang || (site in CHAT_LANGUAGES ? site : "en");
   return (
@@ -154,6 +157,9 @@ export function Chat() {
           <MessageTabs active="chat" />
           {data?.on && (
             <div className="ml-auto flex flex-wrap items-center gap-2.5">
+              <Button variant="outline" className="h-11" nativeButton={false} render={<Link href="/dashboard/app" />}>
+                Answer from your phone
+              </Button>
               {!data.telegram && (
                 <Button variant="outline" className="h-11" nativeButton={false} render={<Link href="/dashboard/settings/crm" />}>
                   Answer from Telegram
@@ -175,11 +181,20 @@ export function Chat() {
       )}
       {!data && !error && <p className="text-sm text-neutral-500">Loading…</p>}
       {data && !data.on && <Intro key={firstLanguage} language={firstLanguage} busy={busy} onStart={(lang) => void settings(true, lang)} />}
+      {data?.on && data.translation && (
+        <label className="mb-4 flex cursor-pointer items-center gap-4 rounded-2xl bg-[#f5f5f5] px-5 py-4">
+          <span className="min-w-0 flex-1">
+            <span className="block text-base font-semibold">AI answers first</span>
+            <span className="mt-0.5 block text-sm text-neutral-600">Products, prices and delivery, only from your website. You get a notification when a person is needed. After your own answer the AI stays silent.</span>
+          </span>
+          <Switch aria-label="AI answers first" checked={data.ai} disabled={busy} onCheckedChange={(ai) => void settings(true, data.lang, ai)} />
+        </label>
+      )}
       {data?.on && !data.conversations.length && (
         <p className="grid min-h-72 place-items-center rounded-2xl bg-[#f5f5f5] p-8 text-center text-sm text-neutral-500">The chat is on your website. Messages from customers appear here.</p>
       )}
       {data?.on && data.conversations.length > 0 && (
-        <div className="grid gap-4 lg:h-[calc(100dvh-160px)] lg:min-h-96 lg:grid-cols-[320px_minmax(0,1fr)]">
+        <div className="grid gap-4 lg:h-[calc(100dvh-260px)] lg:min-h-96 lg:grid-cols-[320px_minmax(0,1fr)]">
           <ul className={cn("space-y-1 overflow-y-auto", current && "max-lg:hidden")}>
             {data.conversations.map((c) => {
               const last = c.messages.at(-1);
@@ -199,7 +214,7 @@ export function Chat() {
                       <span className="min-w-0 flex-1 truncate">{c.contact || `Visitor, ${languageName(c.lang)}`}</span>
                       <span className="text-xs font-normal text-neutral-500">{time(c.updatedAt)}</span>
                     </span>
-                    <span className="mt-1 block truncate text-sm text-neutral-600">{last && (last.from === "visitor" ? (last.translated ?? last.text) : `You: ${last.text}`)}</span>
+                    <span className="mt-1 block truncate text-sm text-neutral-600">{last && (last.from === "visitor" ? (last.translated ?? last.text) : `${last.via === "ai" ? "AI" : "You"}: ${last.text}`)}</span>
                   </button>
                 </li>
               );
@@ -242,6 +257,7 @@ export function Chat() {
                       <span className={cn("mt-1 block text-xs", m.from === "team" ? "text-white/80" : "text-neutral-500")}>
                         {time(m.at)}
                         {m.via === "telegram" && " · from Telegram"}
+                        {m.via === "ai" && " · AI"}
                       </span>
                     </div>
                   ))}

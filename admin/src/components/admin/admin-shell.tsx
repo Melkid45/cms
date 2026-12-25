@@ -12,7 +12,6 @@ import {
   ChevronDown,
   ClipboardList,
   Contact,
-  ExternalLink,
   FileText,
   Gauge,
   ImageIcon,
@@ -21,6 +20,7 @@ import {
   Wallet,
   LogOut,
   Megaphone,
+  MessageCircle,
   LayoutGrid,
   Package,
   PanelLeftClose,
@@ -29,20 +29,16 @@ import {
   Receipt,
   Search,
   Settings,
+  Smartphone,
   ShoppingCart,
   Truck,
+  ListChecks,
   Users,
   Wand2,
   Sparkles,
 } from "lucide-react";
 import { BrandLogo } from "./brand-logo";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import {
   useEffect,
@@ -61,7 +57,14 @@ import {
   type Identity,
   type Role,
 } from "@/lib/builder/access";
+import { staffHome, staffRoute } from "@/lib/builder/staff-areas";
+import { CompaniesDialog } from "./companies-dialog";
+import { PhoneBar, usePhoneMenu, type Tab } from "./phone-nav";
+import { PullRefresh } from "./pull-refresh";
+import { LockOffer } from "./lock-offer";
 import { NotificationsPanel, useNotifications } from "./notifications-panel";
+import { currentPush, turnOffPush } from "@/lib/builder/push-client";
+import { appHasPush } from "./phone-bridge";
 import { useCrmBadge } from "./crm/use-crm-badge";
 import { setCurrentSite } from "@/lib/builder/site-client";
 import { sitePath } from "@/lib/builder/site-links";
@@ -78,6 +81,7 @@ type NavLink = {
   exact?: boolean;
   // Roles that see the link in the menu.
   roles: Role[];
+  staffOnly?: boolean;
 };
 // Studio items work across all clients; website items need a selected website. The owner
 // sees one or the other (studio mode = no website selected); clients and designers
@@ -124,6 +128,7 @@ const navGroups: NavGroup[] = [
         roles: ownerOnly,
       },
       { label: "Team", href: "/dashboard/team", icon: Users, roles: ownerOnly },
+      { label: "Phone app", href: "/dashboard/app", icon: Smartphone, roles: ownerOnly },
     ],
   },
   {
@@ -195,6 +200,19 @@ const navGroups: NavGroup[] = [
         icon: Settings,
         roles: everyone,
       },
+      {
+        // People of the client: who works with what (lib/builder/staff-areas.ts).
+        label: "Staff",
+        href: "/dashboard/staff",
+        icon: Users,
+        roles: ["super-admin", "client"],
+      },
+      {
+        label: "Phone app",
+        href: "/dashboard/app",
+        icon: Smartphone,
+        roles: ["designer", "client"],
+      },
     ],
   },
   {
@@ -220,6 +238,21 @@ const navGroups: NavGroup[] = [
         href: "/dashboard/shop-delivery",
         icon: Truck,
         roles: ["super-admin", "client"],
+      },
+      {
+        // Steps, the buyer's order page, courier, signature, documents (lib/builder/order-flow.ts).
+        label: "Order steps",
+        href: "/dashboard/order-steps",
+        icon: ListChecks,
+        roles: ["super-admin", "client"],
+      },
+      {
+        // The courier's screen; the client works with the same orders in Shop orders.
+        label: "Deliveries",
+        href: "/dashboard/deliveries",
+        icon: Truck,
+        roles: ["client"],
+        staffOnly: true,
       },
       {
         // Products of a shop website: product pages, catalogue grid and cards (lib/builder/products).
@@ -319,12 +352,31 @@ const CLIENT_LABELS: Record<string, string> = {
   "/dashboard/crm": "Customers",
   "/dashboard/seo/plan": "SEO",
 };
-function clientGroups(items: NavLink[], project: Project | null): NavGroup[] {
+function sells(project: Project | null) {
   const live = project?.pages.filter((p) => !p.deletedAt).flatMap((p) => p.sections) || [];
-  const shop =
-    !!project &&
-    (project.store?.checkout === "popup" || live.some((s) => !s.hidden && s.variant === "pricing-v24"));
-  const booking = live.some((s) => !s.hidden && s.variant === "contact-v60");
+  return {
+    shop: !!project && (project.store?.checkout === "popup" || live.some((s) => !s.hidden && s.variant === "pricing-v24")),
+    booking: live.some((s) => !s.hidden && s.variant === "contact-v60"),
+  };
+}
+// The bar at the bottom of a phone: start, daily work, messages. Only what the person may open.
+function phoneTabs(items: NavLink[], project: Project | null, pathname: string): Tab[] {
+  const { shop, booking } = sells(project);
+  const taken = new Set<string>();
+  const first = (hrefs: string[]) => {
+    const item = hrefs.map((href) => items.find((i) => i.href === href)).find((i) => i && !taken.has(i.href));
+    if (item) taken.add(item.href);
+    return item;
+  };
+  const messages = first(["/dashboard/submissions"]);
+  const home = first(["/dashboard", "/dashboard/website", "/dashboard/clients", "/dashboard/deliveries", "/dashboard/shop-orders", "/dashboard/bookings", "/dashboard/pages", "/dashboard/crm", "/dashboard/catalog"]);
+  const work = first([...(shop ? ["/dashboard/shop-orders"] : []), ...(booking ? ["/dashboard/bookings"] : []), "/dashboard/deliveries", "/dashboard/orders", "/dashboard/pages", "/dashboard/crm", "/dashboard/catalog", "/dashboard/analytics"]);
+  return [home, work, messages].flatMap((item) =>
+    item ? [{ href: item.href, label: item.label, icon: item.href === "/dashboard/submissions" ? MessageCircle : item.icon, active: item.exact ? pathname === item.href : onScreen(item.href, pathname) }] : [],
+  );
+}
+function clientGroups(items: NavLink[], project: Project | null): NavGroup[] {
+  const { shop, booking } = sells(project);
   const pick = (hrefs: string[]) =>
     hrefs.flatMap((href) =>
       items.filter((item) => item.href === href).map((item) => ({ ...item, label: CLIENT_LABELS[href] ?? item.label })),
@@ -351,7 +403,7 @@ function clientGroups(items: NavLink[], project: Project | null): NavGroup[] {
     {
       title: "Settings",
       scope: "website",
-      items: pick([...(shop ? ["/dashboard/shop-delivery"] : []), "/dashboard/settings"]),
+      items: pick([...(shop ? ["/dashboard/shop-delivery", "/dashboard/order-steps"] : []), "/dashboard/settings", "/dashboard/staff", "/dashboard/app"]),
     },
     // Shown as its own block under the menu (WalletCard).
     { title: "Wallet", scope: "website", items: pick(["/dashboard/wallet", "/dashboard/plans"]) },
@@ -370,6 +422,7 @@ const studioRoute = (path: string) =>
   path.startsWith("/dashboard/onboarding") ||
   path === "/dashboard/billing" ||
   path === "/dashboard/team" ||
+  path === "/dashboard/app" ||
   path === "/dashboard/settings/profile";
 const roleTitle: Record<Role, string> = {
   "super-admin": "Super admin",
@@ -396,7 +449,11 @@ const pageNames: Record<string, string> = {
   "/dashboard/submissions": "Inbox",
   "/dashboard/shop-orders": "Shop orders",
   "/dashboard/shop-delivery": "Delivery",
+  "/dashboard/order-steps": "Order steps",
+  "/dashboard/deliveries": "Deliveries",
+  "/dashboard/staff": "Staff",
   "/dashboard/chat": "Chat",
+  "/dashboard/app": "Phone app",
   "/dashboard/catalog": "Catalog",
   "/dashboard/catalog/new": "New product",
   "/dashboard/analytics": "Analytics",
@@ -432,10 +489,12 @@ const pageNames: Record<string, string> = {
 function NavItem({
   item,
   collapsed,
+  replace,
   badge = 0,
 }: {
   item: NavLink;
   collapsed: boolean;
+  replace: boolean;
   badge?: number;
 }) {
   const pathname = usePathname();
@@ -447,9 +506,10 @@ function NavItem({
   return (
     <Link
       href={item.href}
+      replace={replace}
       title={collapsed ? item.label : undefined}
       className={cn(
-        "flex h-10 items-center gap-3 rounded-lg px-3 text-sm transition-colors",
+        "flex h-10 items-center gap-3 rounded-lg px-3 text-sm transition-colors max-lg:h-12 max-lg:gap-4 max-lg:rounded-xl max-lg:text-base max-lg:font-medium max-lg:text-black",
         collapsed && "justify-center px-0",
         active
           ? "bg-neutral-100 font-medium text-black"
@@ -457,7 +517,7 @@ function NavItem({
       )}
     >
       <span className="relative">
-        <Icon className="size-[18px] shrink-0" strokeWidth={1.8} />
+        <Icon className="size-[18px] shrink-0 max-lg:size-5" strokeWidth={1.8} />
         {collapsed && badge > 0 && (
           <span className="absolute -right-1.5 -top-1.5 size-2.5 rounded-full bg-red-600 ring-2 ring-white" />
         )}
@@ -476,7 +536,7 @@ function NavItem({
 }
 
 // What the wallet is for is said right on it: it pays for the packages, not for the website.
-function WalletCard({ balance, pathname }: { balance: number | null; pathname: string }) {
+function WalletCard({ balance, pathname, replace }: { balance: number | null; pathname: string; replace: boolean }) {
   const link = (active: boolean) =>
     cn("flex h-9 flex-1 items-center justify-center rounded-lg bg-white text-[13px] font-medium hover:bg-neutral-50", active && "shadow-[0_0_0_2px_#2f5bd3]");
   return (
@@ -489,10 +549,10 @@ function WalletCard({ balance, pathname }: { balance: number | null; pathname: s
       </p>
       <p className="mt-1 text-xs leading-5 text-neutral-600">Pays for SEO Pro and Autoposting</p>
       <div className="mt-3 flex gap-2">
-        <Link href="/dashboard/wallet" className={link(pathname === "/dashboard/wallet")}>
+        <Link href="/dashboard/wallet" replace={replace} className={link(pathname === "/dashboard/wallet")}>
           Add money
         </Link>
-        <Link href="/dashboard/plans" className={link(pathname.startsWith("/dashboard/plans"))}>
+        <Link href="/dashboard/plans" replace={replace} className={link(pathname.startsWith("/dashboard/plans"))}>
           Plans
         </Link>
       </div>
@@ -527,7 +587,7 @@ function subscribeCollapsed(onChange: () => void) {
 
 const iconButton = (active = false) =>
   cn(
-    "relative grid size-10 shrink-0 place-items-center rounded-full text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-black",
+    "relative grid size-10 max-lg:size-11 shrink-0 place-items-center rounded-full text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-black",
     active && "bg-neutral-100 text-black",
   );
 
@@ -580,17 +640,22 @@ export function AdminShell({
     () => false,
   );
   const isClient = identity.role === "client";
-  const balance = useWalletBalance(isClient);
-  const photos = useAiPhotos();
+  const areas = identity.areas;
+  const balance = useWalletBalance(isClient && !areas);
+  const photos = useAiPhotos(!areas);
   // The simple page editor starts with a narrow menu: the page itself needs the space.
   const editing =
     (isClient && pathname.startsWith("/dashboard/pages")) ||
     (/^\/dashboard\/pages\/[^/]+$/.test(pathname) && pathname !== "/dashboard/pages/new");
   const [wideInEditor, setWideInEditor] = useState(false);
   const [openGroup, setOpenGroup] = useState({ path: "", title: "" });
-  const collapsed = editing ? !wideInEditor : remembered;
+  const menu = usePhoneMenu();
+  const picker = usePhoneMenu();
+  // `narrow` = the desktop menu; the menu of a phone is never collapsed.
+  const narrow = editing ? !wideInEditor : remembered;
+  const collapsed = narrow && !menu.open;
   const toggleCollapsed = () =>
-    editing ? setWideInEditor(!wideInEditor) : writeCollapsed(!collapsed);
+    editing ? setWideInEditor(!wideInEditor) : writeCollapsed(!narrow);
   const initials = identity.name
     .split(" ")
     .map((s) => s[0])
@@ -615,13 +680,16 @@ export function AdminShell({
     )
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => item.roles.includes(identity.role) && (item.href !== PHOTOS || !!photos)),
+      items: group.items.filter((item) => item.roles.includes(identity.role) && (item.href !== PHOTOS || !!photos) && (areas ? staffRoute(item.href, areas) : !item.staffOnly)),
     }))
     .filter((group) => group.items.length > 0);
-  const groups = isClient
+  // Staff have few items: one plain list without headings.
+  const groups = areas
+    ? [{ scope: "website" as const, items: roleGroups.flatMap((group) => group.items).sort((a, b) => Number(a.href === "/dashboard/app") - Number(b.href === "/dashboard/app")).map((item) => ({ ...item, label: CLIENT_LABELS[item.href] ?? item.label })) }]
+    : isClient
     ? clientGroups(roleGroups.flatMap((group) => group.items), project)
     : roleGroups;
-  const navigation = groups.flatMap((group) => group.items);
+  const tabs = phoneTabs(groups.flatMap((group) => group.items), project, pathname);
   const folds = (group: NavGroup) => isClient && !!group.title && FOLDED.includes(group.title);
   const pageGroup =
     groups.find((group) => group.items.some((item) => item.href !== "/dashboard" && onScreen(item.href, pathname)))?.title;
@@ -638,24 +706,43 @@ export function AdminShell({
     : isOwner ||
       (identity.role === "designer"
         ? designerRoute(pathname)
-        : clientRoute(pathname));
+        : areas
+          ? staffRoute(pathname, areas)
+          : clientRoute(pathname));
   // Website screens opened in studio mode go to the clients table instead of
   // silently using the first website.
   useEffect(() => {
     if (studio && !studioRoute(pathname)) router.replace("/dashboard/clients");
   }, [studio, pathname, router]);
+  // The start page of staff is their first screen (the page's own redirect is not rendered here).
+  useEffect(() => {
+    if (areas && pathname === "/dashboard") router.replace(staffHome(areas));
+  }, [areas, pathname, router]);
+  // The Android app: a changed Firebase address of this phone goes to the server.
+  useEffect(() => {
+    if (appHasPush()) void currentPush().catch(() => {});
+  }, []);
   // Owner and designers get team notifications; owner and clients also get CRM
   // notifications of their websites (new enquiry, shop order, task due).
   const notifications = useNotifications(true);
-  const crmBadge = useCrmBadge(!!site && identity.role !== "designer");
+  const crmBadge = useCrmBadge(!!site && identity.role !== "designer" && (!areas || areas.includes("customers")));
   return (
     <AccessContext.Provider value={identity}>
       <SiteContext.Provider value={workspace}>
         <div className="min-h-screen bg-[#f0f0f0]">
+          <div
+            aria-hidden
+            onClick={menu.hide}
+            className={cn("fixed inset-0 z-40 bg-black/60 transition-opacity duration-200 lg:hidden", !menu.open && "pointer-events-none opacity-0")}
+          />
           <aside
+            {...menu.swipe}
+            // Any link closes the menu of a phone.
+            onClick={(event) => menu.open && (event.target as HTMLElement).closest("a") && menu.followed()}
             className={cn(
-              "fixed inset-y-0 left-0 z-30 hidden bg-white transition-[width] lg:flex lg:flex-col",
-              collapsed ? "w-[72px]" : "w-64",
+              "fixed inset-y-0 left-0 flex flex-col bg-white max-lg:z-50 max-lg:w-[min(80vw,320px)] max-lg:pb-[env(safe-area-inset-bottom)] max-lg:transition-[translate,visibility] max-lg:duration-200 lg:z-30 lg:transition-[width]",
+              !menu.open && "max-lg:invisible max-lg:-translate-x-full",
+              collapsed ? "lg:w-[72px]" : "lg:w-64",
             )}
           >
             <div className="flex h-16 shrink-0 items-center px-3">
@@ -677,6 +764,7 @@ export function AdminShell({
                 <div className="flex w-full items-center gap-1">
                   <Link
                     href="/dashboard"
+                    replace={menu.open}
                     aria-label="Harbstone"
                     className="flex min-w-0 flex-1 items-center px-2 text-black"
                   >
@@ -687,7 +775,7 @@ export function AdminShell({
                     onClick={toggleCollapsed}
                     aria-label="Collapse menu"
                     title="Collapse menu"
-                    className="grid size-8 shrink-0 place-items-center rounded-lg text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-black"
+                    className="hidden size-8 shrink-0 place-items-center rounded-lg text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-black lg:grid"
                   >
                     <PanelLeftClose className="size-4" />
                   </button>
@@ -704,7 +792,7 @@ export function AdminShell({
                     title={collapsed ? "All clients" : undefined}
                     aria-label="All clients"
                     className={cn(
-                      "mb-1 flex h-8 items-center gap-2 rounded-lg px-2 text-sm text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-black",
+                      "mb-1 flex h-8 max-lg:h-11 items-center gap-2 rounded-lg px-2 text-sm text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-black",
                       collapsed ? "mx-auto w-10 justify-center px-0" : "w-full",
                     )}
                   >
@@ -715,8 +803,13 @@ export function AdminShell({
                 <div className={cn(!collapsed && "flex gap-2")}>
                   <button
                     type="button"
-                    disabled={switchable.length < 2}
+                    disabled={!menu.open && switchable.length < 2}
                     onClick={() => {
+                      if (menu.open) {
+                        menu.followed();
+                        picker.take();
+                        return;
+                      }
                       if (collapsed) toggleCollapsed();
                       setShowSites(collapsed || !showSites);
                     }}
@@ -748,7 +841,7 @@ export function AdminShell({
                             {projectName}
                           </span>
                         </span>
-                        {switchable.length > 1 && (
+                        {(menu.open || switchable.length > 1) && (
                           <ChevronDown
                             className={cn(
                               "size-4 shrink-0 text-neutral-500 transition-transform",
@@ -763,6 +856,7 @@ export function AdminShell({
                 {showSites && !collapsed && switchable.length > 1 && (
                   <SitePicker
                     sites={switchable}
+                    companies={new Set(switchable.map((item) => item.companyId)).size > 1 ? workspace.companies : undefined}
                     current={site.id}
                     pathname={pathname}
                     onClose={() => setShowSites(false)}
@@ -800,13 +894,14 @@ export function AdminShell({
                       key={item.href}
                       item={item}
                       collapsed={collapsed}
+                      replace={menu.open}
                       badge={item.href === "/dashboard/crm" ? crmBadge : 0}
                     />
                   ))}
                 </div>
               ))}
             </nav>
-            {isClient && !collapsed && <WalletCard balance={balance} pathname={pathname} />}
+            {isClient && !areas && !collapsed && <WalletCard balance={balance} pathname={pathname} replace={menu.open} />}
 
             <div
               className={cn(
@@ -820,8 +915,9 @@ export function AdminShell({
                 href={
                   isOwner
                     ? "/dashboard/settings/profile"
-                    : "/dashboard/settings"
+                    : "/dashboard/app"
                 }
+                replace={menu.open}
                 aria-label={`${identity.name} · Profile`}
                 title={`${identity.name} · ${roleTitle[identity.role]}`}
                 className={iconButton(
@@ -842,19 +938,23 @@ export function AdminShell({
                       : "Notifications"
                   }
                   title="Notifications"
-                  onClick={() => setShowNotifications(!showNotifications)}
+                  onClick={() => {
+                    if (menu.open) menu.hide();
+                    setShowNotifications(!showNotifications);
+                  }}
                   className={iconButton(showNotifications)}
                 >
                   <Bell className="size-[18px]" />
                   <UnreadBadge count={notifications.unread} />
                 </button>
-              {isOwner && (
+              {!areas && (
                 <Link
-                  href="/dashboard/settings/profile"
-                  aria-label="Account settings"
-                  title="Account settings"
+                  href={isOwner ? "/dashboard/settings/profile" : "/dashboard/settings"}
+                  replace={menu.open}
+                  aria-label={isOwner ? "Account settings" : "Website settings"}
+                  title={isOwner ? "Account settings" : "Website settings"}
                   className={iconButton(
-                    pathname === "/dashboard/settings/profile",
+                    pathname === (isOwner ? "/dashboard/settings/profile" : "/dashboard/settings"),
                   )}
                 >
                   <Settings className="size-[18px]" />
@@ -864,118 +964,12 @@ export function AdminShell({
             </div>
           </aside>
 
-          <div className={collapsed ? "lg:pl-[72px]" : "lg:pl-64"}>
-            {/* Desktop has no top bar (Vova, 2026-11-17: redundant); phones keep it for the logo and the nav strip. */}
-            <header className="sticky top-0 z-20 border-b border-neutral-200 bg-white/95 backdrop-blur lg:hidden">
-              <div className="flex h-16 items-center justify-between px-4 sm:px-6 lg:px-8">
-                <div className="flex min-w-0 items-center gap-3">
-                  <Link
-                    href="/dashboard"
-                    className="grid size-8 shrink-0 place-items-center rounded-md bg-black text-xs font-black text-white lg:hidden"
-                  >
-                    H
-                  </Link>
-                  <div className="min-w-0">
-                    {site ? (
-                      <button
-                        type="button"
-                        disabled={!isOwner && switchable.length < 2}
-                        onClick={() => setShowSites(!showSites)}
-                        aria-expanded={showSites}
-                        aria-label="Switch website"
-                        className="flex max-w-full items-center gap-1 text-[11px] text-neutral-500"
-                      >
-                        <span className="truncate">{projectName}</span>
-                        {(isOwner || switchable.length > 1) && (
-                          <ChevronDown className="size-3 shrink-0" />
-                        )}
-                      </button>
-                    ) : (
-                      <p className="text-[11px] text-neutral-500">Studio</p>
-                    )}
-                    <p className="truncate text-sm font-semibold">
-                      {currentPage}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  {isOwner && (
-                    <Tooltip>
-                      <TooltipTrigger className="grid size-8 place-items-center rounded-md text-neutral-500 hover:bg-neutral-100 hover:text-black">
-                        <Search className="size-4" />
-                      </TooltipTrigger>
-                      <TooltipContent>Search</TooltipContent>
-                    </Tooltip>
-                  )}
-                    <Tooltip>
-                      <TooltipTrigger
-                        aria-label="Notifications"
-                        className="relative grid size-8 place-items-center rounded-md text-neutral-500 hover:bg-neutral-100 hover:text-black lg:hidden"
-                        onClick={() => setShowNotifications(!showNotifications)}
-                      >
-                        <Bell className="size-4" />
-                        <UnreadBadge count={notifications.unread} />
-                      </TooltipTrigger>
-                      <TooltipContent>Notifications</TooltipContent>
-                    </Tooltip>
-                  {site && (
-                    <Button
-                      nativeButton={false}
-                      render={
-                        <a href={websiteHref} target="_blank" rel="noreferrer" />
-                      }
-                      variant="outline"
-                      size="sm"
-                      className="ml-2 hidden sm:inline-flex"
-                    >
-                      Open website <ExternalLink data-icon="inline-end" />
-                    </Button>
-                  )}
-                </div>
-              </div>
-              {showSites && site && (
-                <div className="px-4 pb-3 lg:hidden">
-                  {isOwner && (
-                    <button
-                      type="button"
-                      onClick={() => exitClient()}
-                      className="flex h-9 items-center gap-2 text-sm text-neutral-600"
-                    >
-                      <ArrowLeft className="size-4" /> All clients
-                    </button>
-                  )}
-                  {switchable.length > 1 && (
-                    <SitePicker
-                      sites={switchable}
-                      current={site.id}
-                      pathname={pathname}
-                      onClose={() => setShowSites(false)}
-                    />
-                  )}
-                </div>
-              )}
-
-              <nav className="flex gap-1 overflow-x-auto border-t border-neutral-100 px-4 py-2 lg:hidden">
-                {navigation.map((item) => {
-                  const active = item.exact
-                    ? pathname === item.href
-                    : pathname.startsWith(item.href);
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      className={cn(
-                        "whitespace-nowrap rounded-md px-3 py-1.5 text-xs",
-                        active ? "bg-black text-white" : "text-neutral-500",
-                      )}
-                    >
-                      {item.label}
-                      {item.href === "/dashboard/crm" && crmBadge > 0 && ` · ${crmBadge}`}
-                    </Link>
-                  );
-                })}
-              </nav>
-            </header>
+          <div className={cn("max-lg:pb-[calc(64px+env(safe-area-inset-bottom))]", narrow ? "lg:pl-[72px]" : "lg:pl-64")}>
+            {/* No top bar (Vova, 2026-11-17: redundant); phones have the bar at the bottom. The name of
+                a screen that is not on the bar is written above it. */}
+            {!tabs.some((item) => item.active) && !editorRoute(pathname) && (
+              <p aria-hidden className="truncate px-4 pt-5 text-xl font-semibold tracking-tight sm:px-5 lg:hidden">{currentPage}</p>
+            )}
 
             <main
               className={cn(
@@ -992,11 +986,25 @@ export function AdminShell({
               ) : allowed ? (
                 children
               ) : studio ? null : (
-                <p>This section is managed by your super admin.</p>
+                <p>{areas && pathname === "/dashboard" ? "" : areas ? "Your account does not include this part of the website." : "This section is managed by your super admin."}</p>
               )}
             </main>
           </div>
         </div>
+        {/* Not in the page editors: unsaved work, and the finger moves blocks there. */}
+        {!editing && !editorRoute(pathname) && <PullRefresh page={pathname} />}
+        <LockOffer />
+        <PhoneBar
+          tabs={tabs}
+          site={{ name: site ? projectName : "all clients", initials: site ? initialsOf(projectName) : "H", onOpen: picker.show }}
+          unread={notifications.unread}
+          onNotifications={() => setShowNotifications(true)}
+          menuOpen={menu.open}
+          onMenu={menu.show}
+        />
+        {picker.open && (
+          <CompaniesDialog companies={workspace.companies} sites={workspace.sites} current={site?.id} owner={isOwner} manage={isOwner || (isClient && !areas)} pathname={pathname} websiteHref={websiteHref} onClose={picker.hide} />
+        )}
         {showNotifications && (
           <NotificationsPanel
             state={notifications}
@@ -1010,7 +1018,7 @@ export function AdminShell({
 function UnreadBadge({ count }: { count: number }) {
   if (!count) return null;
   return (
-    <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-black px-1 text-[10px] font-semibold leading-none text-white ring-2 ring-white">
+    <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[10px] font-semibold leading-none text-white ring-2 ring-white">
       {count > 9 ? "9+" : count}
     </span>
   );
@@ -1025,6 +1033,8 @@ function SignOut() {
       className={cn(iconButton(), "hover:bg-red-500/10 hover:text-red-600")}
       onClick={async () => {
         if (!confirmEditorLeave()) return;
+        // This device gets no more notifications after signing out.
+        await turnOffPush().catch(() => {});
         const response = await fetch("/api/builder/session", {
           method: "DELETE",
         });

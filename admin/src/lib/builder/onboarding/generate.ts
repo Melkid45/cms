@@ -2,10 +2,14 @@ import "server-only";
 import { createSection } from "../catalog";
 import { readProject, StoreError, writeProject } from "../server";
 import { presetById } from "../style-presets";
+import { paletteById, paletteColors, paletteStyle } from "../palettes";
 import { FONT_PAIR_IDS } from "../font-pairs";
 import type { CmsPage, Menu, Project, Section } from "../types";
 import { NICHES, PAGE_TYPES, pageBlocks, type Brief, type Onboarding, type PageType, type ReviewItem } from "./shared";
 import { applyAnswer, mockWrite, placePhotos, sectionSpec, type SectionAnswer } from "./content";
+import { ownFacts, withoutLoneCaptions } from "./facts";
+import { ownLinks } from "./links";
+import { readRegistry } from "../sites";
 import { changeRecord, logEvent, newId, parseJson, readRecord, recordAi } from "./store";
 
 // Menu label of the home page per language (AI tends to use the business name there).
@@ -25,13 +29,13 @@ export const briefForAi = (brief: Brief) =>
     unknowns: brief.unknowns,
   });
 export const WRITING_RULES = (language: string, tone: string) =>
-  `Write in ${LANGUAGE_NAMES[language] || language}. Tone: ${tone || "friendly and clear"}. Use ONLY facts from the brief. Never invent prices, years, numbers, awards, names of people, reviews or addresses: where a fact is missing, write a short placeholder in square brackets, e.g. "[price]", "[year founded]", "[customer name]", "[review text]". Headings short and specific (2-6 words); keep line breaks ("\\n") in headings only where the example has them. Texts roughly as long as the current example. Plain text, no markdown, no emojis.`;
+  `Write in ${LANGUAGE_NAMES[language] || language}. Tone: ${tone || "friendly and clear"}. Use ONLY facts from the brief. Never invent prices, years, numbers, awards, names of people, reviews or addresses: where a fact is missing, write a short placeholder in square brackets, e.g. "[price]", "[year founded]", "[customer name]", "[review text]". A fact that IS in the brief (a price, hours, an address) is always written as given, never as a placeholder. Never write that something is unknown, and never mention that a form is a preview. Never write a quote or words in the name of a person. Headings short and specific (2-6 words); keep line breaks ("\\n") in headings only where the example has them. Texts roughly as long as the current example. Plain text, no markdown, no emojis.`;
 const pageTitle = (type: PageType, brief: Brief) =>
   type === "prices" && NICHES[brief.niche].menuName ? NICHES[brief.niche].menuName! : PAGE_TYPES.find((p) => p.id === type)!.label;
 
 // Library photos that fit a niche, used until the client uploads their own (the shared
 // library has few niche photos yet; other niches keep the template pictures).
-const STOCK: Partial<Record<Brief["niche"], string[]>> = {
+export const STOCK: Partial<Record<Brief["niche"], string[]>> = {
   cafe: ["/images/bakery-coffee.jpg", "/images/bakery-bread.jpg", "/images/bakery-pastries.jpg"],
   restaurant: ["/images/bakery-bread.jpg", "/images/bakery-coffee.jpg", "/images/bakery-pastries.jpg"],
 };
@@ -81,6 +85,11 @@ export async function buildDraft(id: string, by: string) {
     throw new StoreError("This website already has published pages; onboarding builds new websites only.", 409);
   const niche = NICHES[brief.niche] ?? NICHES.services;
   const preset = presetById(niche.preset)!;
+  // Colours: the client's own, otherwise one of the niche palettes. The website id picks it, so a
+  // rebuild keeps the colours and two clients of one niche seldom get the same ones.
+  const pick = [...record.siteId].reduce((sum, c) => sum + c.charCodeAt(0), 0) % niche.palettes.length;
+  const palette = brief.accent || brief.colors.trim() ? undefined : paletteById(niche.palettes[pick]);
+  const colors = palette ? paletteColors(palette, "light") : preset.colors;
   const main = brief.languages[0];
   const types = brief.pages.filter((t, i, all) => all.indexOf(t) === i);
   const header = createSection(niche.header, "site-header");
@@ -88,6 +97,11 @@ export async function buildDraft(id: string, by: string) {
   const pages: CmsPage[] = [];
   let layout: Section[] = [header, footer];
   let photo = 0;
+  const photos = record.photos.length
+    ? record.photos.map((url) => ({ url, alt: brief.business }))
+    : record.aiPhotos?.photos.length
+      ? record.aiPhotos.photos
+      : (STOCK[brief.niche] ?? []).map((url) => ({ url, alt: brief.business }));
   const now = new Date().toISOString();
   for (const type of types) {
     const blocks = pageBlocks(brief.niche, type);
@@ -98,7 +112,7 @@ export async function buildDraft(id: string, by: string) {
     });
     const written = await writePage(record, brief, type, sections, type === "home" ? layout : undefined);
     if (written.layout) layout = written.layout;
-    photo = placePhotos(written.sections, record.photos.length ? record.photos : (STOCK[brief.niche] ?? []), photo);
+    photo = placePhotos(written.sections, photos, photo);
     const slug = PAGE_TYPES.find((p) => p.id === type)!.slug;
     pages.push({
       id: `ob-${type}`,
@@ -111,6 +125,10 @@ export async function buildDraft(id: string, by: string) {
       updatedAt: now,
     });
   }
+  const languages = { default: main, enabled: [main] };
+  const siteKey = (await readRegistry()).sites.find((s) => s.id === record.siteId)?.key ?? "";
+  const linked = pages.map((page) => ({ ...page, sections: page.sections.map((s) => ownLinks(withoutLoneCaptions(ownFacts(s, brief)), { project: { languages }, siteKey, pages, page, brief })) }));
+  layout = layout.map((s) => ownLinks(withoutLoneCaptions(ownFacts(s, brief)), { project: { languages }, siteKey, pages, page: { ...pages[0], id: "layout", sections: [] }, brief }));
   const menu = (id: string, placement: "header" | "footer"): Menu => ({
     id,
     title: placement === "header" ? "Main" : "Explore",
@@ -119,7 +137,7 @@ export async function buildDraft(id: string, by: string) {
   });
   const next: Project = {
     ...project,
-    pages,
+    pages: linked,
     menus: [menu("main", "header"), menu("footer-main", "footer")],
     layout: {
       ...project.layout,
@@ -133,18 +151,19 @@ export async function buildDraft(id: string, by: string) {
     brand: {
       ...project.brand,
       name: brief.business,
-      primary: preset.colors.ink,
-      secondary: preset.colors.bg,
-      alternative: brief.accent || preset.colors.accent,
+      primary: colors.ink,
+      secondary: colors.bg,
+      alternative: brief.accent || colors.accent,
     },
     fonts: (FONT_PAIR_IDS as readonly string[]).includes(preset.fonts) ? preset.fonts : project.fonts,
     style: {
       preset: preset.id,
-      surface: preset.colors.surface,
-      muted: preset.colors.muted,
+      surface: colors.surface,
+      muted: colors.muted,
       radius: preset.radius,
       spacing: preset.spacing,
       buttons: preset.buttons,
+      ...(palette ? paletteStyle(palette, "light") : {}),
     },
     website: {
       url: project.website?.url ?? "",
@@ -153,7 +172,7 @@ export async function buildDraft(id: string, by: string) {
       phone: brief.phone || project.website?.phone || "",
       address: brief.address || project.website?.address || "",
     },
-    languages: { default: main, enabled: [main] },
+    languages,
     seo: { ...(project.seo ?? {}), hideSite: true },
   };
   await writeProject(next, undefined, "super-admin", { siteId: record.siteId });

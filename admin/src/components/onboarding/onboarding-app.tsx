@@ -119,6 +119,23 @@ export function OnboardingApp({ id, mode }: { id: string; mode: "customer" | "da
     [call, id],
   );
 
+  // Pictures are being made: look again until they are on the pages.
+  const pictures = !!view?.photosWorking;
+  useEffect(() => {
+    if (!pictures) return;
+    const timer = setInterval(() => {
+      call<View>(`/api/onboarding/${id}`).then(
+        (next) => {
+          if (next.photosWorking) return;
+          setView((now) => (now ? { ...now, photosWorking: false, aiPhotos: next.aiPhotos } : next));
+          setProjectVersion((v) => v + 1);
+        },
+        () => undefined,
+      );
+    }, 8000);
+    return () => clearInterval(timer);
+  }, [pictures, call, id]);
+
   // No consultation language yet (record started without one): take the browser language.
   const needsLang = !!view && !view.lang && view.step === "consultation";
   useEffect(() => {
@@ -189,6 +206,7 @@ export function OnboardingApp({ id, mode }: { id: string; mode: "customer" | "da
 function Tracker({ view }: { view: View }) {
   const reached = STEPS.findIndex((s) => s.id === view.step);
   return (
+    <div>
     <ol className="grid grid-cols-5 gap-1.5 sm:gap-3" aria-label="Progress">
       {STEPS.map((step, index) => {
         const done = index < reached || view.step === "live";
@@ -196,7 +214,7 @@ function Tracker({ view }: { view: View }) {
         return (
           <li key={step.id} className="min-w-0" aria-current={now ? "step" : undefined}>
             <span className={cn("block h-1.5 rounded-full", done ? "bg-[#1d1d1b]" : now ? "bg-[#1d1d1b]/50" : "bg-neutral-200")} />
-            <span className={cn("mt-2 block truncate text-xs sm:text-sm", now || done ? "font-medium text-neutral-900" : "text-neutral-500")}>
+            <span className={cn("mt-2 truncate text-sm max-sm:sr-only sm:block", now || done ? "font-medium text-neutral-900" : "text-neutral-500")}>
               {ui(view.lang, step.label as "Consultation")}
             </span>
             {now && <span className="mt-0.5 hidden text-xs text-neutral-500 sm:block">{ui(view.lang, `step.${step.id}` as "step.draft")}</span>}
@@ -204,6 +222,9 @@ function Tracker({ view }: { view: View }) {
         );
       })}
     </ol>
+    {/* Five labels do not fit on a phone: only the current one. */}
+    <p className="mt-2 text-sm font-medium sm:hidden" aria-hidden>{ui(view.lang, STEPS[reached].label as "Consultation")}</p>
+    </div>
   );
 }
 
@@ -226,12 +247,27 @@ function Consultation({
   call: Call;
   onView: (view: View) => void;
 }) {
+  const box = useRef<HTMLDivElement>(null);
   const end = useRef<HTMLDivElement>(null);
+  const chatting = !view.brief;
+  // Like a messenger: the answer box is at the bottom of the screen, above the phone menu.
   useEffect(() => {
-    end.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }, [view.messages.length, view.question?.topic, view.brief]);
+    const fit = () => {
+      const el = box.current;
+      if (!el) return;
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      const menu = view.viewer === "customer" ? 0 : parseFloat(getComputedStyle(el.closest("main")?.parentElement ?? el).paddingBottom) || 0;
+      el.style.minHeight = chatting ? `${Math.max(0, window.innerHeight - top - menu - 20)}px` : "";
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [chatting, view.viewer]);
+  useEffect(() => {
+    if (chatting) end.current?.scrollIntoView({ block: "end", behavior: "smooth" });
+  }, [chatting, view.messages.length, view.question?.topic]);
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+    <div ref={box} className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label={ui(view.lang, "Language of the consultation")}>
         {CONSULT_LANGS.map((code) => (
           <button
@@ -244,7 +280,7 @@ function Consultation({
           </button>
         ))}
       </div>
-      <div className={cn(surface, "grid gap-3")}>
+      <div className={cn(surface, "grid gap-3", chatting && "mt-auto")}>
         {view.messages.map((m) => (
           <Bubble key={m.id} role={m.role} text={m.text} voice={m.via === "voice" ? ui(view.lang, "voice") : undefined} />
         ))}
@@ -252,7 +288,6 @@ function Consultation({
         {!view.question && !view.brief && (
           <Bubble role="assistant" text={ui(view.lang, "all.done")} />
         )}
-        <div ref={end} />
       </div>
       {view.question ? (
         <QuestionBox key={view.question.topic} view={view} act={act} busy={busy} transcribe={transcribe} call={call} onView={onView} />
@@ -265,6 +300,8 @@ function Consultation({
           </Button>
         </div>
       )}
+      {/* The last line is seen above the phone menu, not behind it. */}
+      <div ref={end} className={cn("-mt-5", view.viewer === "customer" ? "scroll-mb-5" : "scroll-mb-5 max-lg:scroll-mb-[calc(84px+env(safe-area-inset-bottom))]")} />
     </div>
   );
 }
@@ -332,7 +369,7 @@ function QuestionBox({
     <div className={cn(surface, "grid gap-3")}>
       {q.suggestion && (
         <div className="rounded-xl bg-[#f3f2ee] p-4 text-sm">
-          <p className="font-medium">{ui(lang, "From your website:")}</p>
+          <p className="font-medium">{ui(lang, "We already know:")}</p>
           <p className="mt-1 whitespace-pre-wrap text-neutral-700">{q.suggestion}</p>
           <Button variant="secondary" className="mt-3" onClick={() => setText(q.suggestion!)}>
             {ui(lang, "Use this")}
@@ -352,10 +389,13 @@ function QuestionBox({
             className="bg-white text-[15px]"
           />
           <div className="flex flex-wrap items-start gap-2">
-            <Button size="lg" className="h-10 px-4" disabled={!!busy || !text.trim()} onClick={() => send(text)}>
-              {busy ? <Loader2 className="animate-spin" /> : null} {ui(lang, "Send")}
-            </Button>
+            {(busy || text.trim()) && (
+              <Button size="lg" className="h-11 rounded-full px-5" disabled={!!busy || !text.trim()} onClick={() => send(text)}>
+                {busy ? <Loader2 className="animate-spin" /> : null} {ui(lang, "Send")}
+              </Button>
+            )}
             <VoiceButton
+              main={!text.trim()}
               lang={lang}
               send={transcribe}
               disabled={!!busy}
@@ -623,22 +663,51 @@ function Review({
     () => [...new Set(JSON.stringify(page?.sections ?? []).match(PLACEHOLDER) ?? [])],
     [page],
   );
+  // Every page: named before publishing, because the public website leaves these texts out.
+  const unknown = useMemo(() => {
+    const own = new Set(view.pages.map((p) => p.pageId));
+    const texts = JSON.stringify([project?.layout.header, project?.layout.footer, project?.pages.filter((p) => own.has(p.id)).map((p) => p.sections)]);
+    return [...new Set((texts.match(PLACEHOLDER) ?? []).filter((text) => /^\[\p{L}/u.test(text)).map((text) => text.slice(1, -1).toLowerCase()))];
+  }, [project, view.pages]);
   const main = view.plan?.main ?? "";
   const ready = view.review.length > 0 && view.review.every((i) => i.status === "approved");
   const left = view.review.filter((i) => i.status !== "approved").length;
   const otherLanguages = (view.brief?.languages ?? []).filter((l) => l !== main && !view.translations.includes(l));
   const [langs, setLangs] = useState<string[]>(otherLanguages);
+  // A full reload with this website selected, like the site switcher.
+  const open = (path: string) => {
+    setCurrentSite(view.siteId);
+    window.location.assign(path);
+  };
   const status = (i: ReviewItem) =>
     i.status === "approved" ? "Approved" : i.version > 1 ? `Rewritten (v${i.version})` : "Waiting for you";
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+      {view.photosWorking && (
+        <p role="status" className={cn(surface, "flex items-center gap-3 text-base")}>
+          <Loader2 className="size-5 shrink-0 animate-spin" /> We are making pictures for your website. They appear here in a few minutes.
+        </p>
+      )}
       {view.step === "live" && (
         <div className={surface}>
           <h2 className="text-lg font-semibold">Your website is live</h2>
           <Link href={`/site/${view.siteKey}/home`} target="_blank" className="mt-2 inline-flex items-center gap-1.5 font-medium underline underline-offset-4">
             Open the website <ExternalLink className="size-4" />
           </Link>
+          <p className="mt-4 text-base text-neutral-600">Next: put it on your own address. Texts and photos can be changed any time.</p>
+          <div className="mt-4 flex flex-wrap gap-2.5">
+            {view.viewer !== "customer" && (
+              <>
+                <Button className="h-11 px-5 text-base" onClick={() => open("/dashboard/settings/domain")}>
+                  Connect my domain
+                </Button>
+                <Button variant="secondary" className="h-11 px-5 text-base" onClick={() => open("/dashboard/pages")}>
+                  Change texts and photos
+                </Button>
+              </>
+            )}
+          </div>
         </div>
       )}
       {view.step === "translation" && (
@@ -666,6 +735,11 @@ function Review({
               <p className="mt-1 text-sm text-neutral-600">
                 {ready ? "Every block in every language is approved." : "Approve the translated blocks below, then publish."}
               </p>
+              {ready && unknown.length > 0 && (
+                <p className="mt-3 rounded-xl bg-amber-50 p-4 text-base text-amber-900">
+                  We do not know yet: {unknown.join(", ")}. Write it in a comment on the block, or publish without it: visitors will not see a gap.
+                </p>
+              )}
               {ready && !(view.test && view.viewer === "customer") && (
                 <Button size="lg" className="mt-4 h-10 px-4" disabled={!!busy} onClick={() => act({ action: "publish" }, "Publishing…")}>
                   {busy ? <Loader2 className="animate-spin" /> : null} {busy || "Publish the website"}
@@ -700,7 +774,7 @@ function Review({
         </span>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className={cn("grid gap-5", view.step !== "live" && "lg:grid-cols-[minmax(0,1fr)_360px]")}>
         <div className="overflow-hidden rounded-2xl bg-white shadow-[0_1px_3px_rgb(0_0_0/0.06),0_8px_24px_rgb(0_0_0/0.04)]">
           {project && page ? (
             <div className="flex justify-center bg-neutral-100">
@@ -726,7 +800,7 @@ function Review({
           )}
         </div>
 
-        <aside className="grid content-start gap-4">
+        {view.step !== "live" && <aside className="grid content-start gap-4">
           {item ? (
             <div className={cn(surface, "grid gap-3")}>
               <div className="flex items-start justify-between gap-2">
@@ -836,7 +910,7 @@ function Review({
               ))}
             </ul>
           </div>
-        </aside>
+        </aside>}
       </div>
     </div>
   );

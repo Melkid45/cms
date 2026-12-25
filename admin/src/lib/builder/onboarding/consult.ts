@@ -19,6 +19,7 @@ import {
   TOPICS,
 } from "./shared";
 import { changeRecord, logEvent, newId, parseJson, readRecord, recordAi } from "./store";
+import { draftPhotosOn, photosWorking } from "./photos";
 import { readOldSite } from "./fetch-site";
 import { type ConsultLang, foundLabel, message, optionLabel, questionText } from "./i18n";
 import { LANGUAGE_NAMES } from "./generate";
@@ -64,6 +65,8 @@ export async function viewOf(record: Onboarding): Promise<OnboardingView> {
     siteKey: site?.key ?? "",
     siteName: site?.name ?? record.business,
     question: nextQuestion(record),
+    // "soon": the draft has just been built and the pictures start in a moment.
+    photosWorking: photosWorking(record) || (draftPhotosOn() && record.step === "review" && !record.mock && !record.photos.length && !record.aiPhotos && Date.now() - Date.parse(record.updatedAt) < 20_000),
     aiEnabled: record.mock || aiEnabled(),
   };
 }

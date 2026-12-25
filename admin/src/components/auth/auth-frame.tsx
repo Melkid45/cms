@@ -1,16 +1,15 @@
 import Link from "next/link";
 import Image from "next/image";
+import { BrandLogo } from "@/components/admin/brand-logo";
 
 type AuthFrameProps = {
   children: React.ReactNode;
-  eyebrow: string;
   title: string;
   description: string;
 };
 
 export function AuthFrame({
   children,
-  eyebrow,
   title,
   description,
 }: AuthFrameProps) {
@@ -34,11 +33,8 @@ export function AuthFrame({
         </Link>
 
         <div className="my-auto max-w-lg py-20">
-          <p className="mb-5 text-xs font-medium uppercase tracking-[0.22em] text-white/45">
-            Content without the clutter
-          </p>
           <h2 className="text-balance text-5xl font-medium leading-[1.08] tracking-[-0.045em] xl:text-6xl">
-            Everything you need to manage your project in one place.
+            Your website, orders and customers in one place.
           </h2>
         </div>
 
@@ -46,17 +42,7 @@ export function AuthFrame({
 
       <section className="flex min-h-screen items-center justify-center px-5 py-10 sm:px-10">
         <div className="rise-in w-full max-w-[420px]">
-          <div className="mb-10 flex items-center gap-3 lg:hidden">
-            <span className="grid size-9 place-items-center rounded-md bg-black text-sm font-black text-white">
-              H
-            </span>
-            <span className="text-sm font-semibold tracking-[0.18em]">
-              HARBSTONE
-            </span>
-          </div>
-          <p className="mb-3 text-xs font-semibold uppercase tracking-[0.16em] text-neutral-500">
-            {eyebrow}
-          </p>
+          <BrandLogo className="mb-10 h-7 w-auto lg:hidden" />
           <h1 className="text-3xl font-semibold tracking-[-0.035em] sm:text-[2.5rem]">
             {title}
           </h1>

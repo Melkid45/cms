@@ -31,11 +31,11 @@ export function mountSiteWidgets(
     modals.forEach((m) => m !== modal && close(m));
     modal.classList.add("is-open");
     document.documentElement.setAttribute("data-modal-open", "");
-    modal
-      .querySelector<HTMLElement>(
-        "input:not([type=radio]):not([type=hidden]),button",
-      )
-      ?.focus({ preventScroll: true });
+    // The first field; the close button stands before it in the markup.
+    (
+      modal.querySelector<HTMLElement>("input:not([type=radio]):not([type=hidden])") ??
+      modal.querySelector<HTMLElement>("button")
+    )?.focus({ preventScroll: true });
   };
   if (modals.length) {
     document.addEventListener(

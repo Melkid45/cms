@@ -3,6 +3,8 @@ import path from "node:path";
 
 const nextConfig: NextConfig = {
   devIndicators: false,
+  // Our small server builds beside the running website: types are checked before a release instead.
+  typescript: { ignoreBuildErrors: process.env.CMS_SKIP_TYPE_CHECK === "1" },
   // Dev only: script addresses change with this number, so browsers drop the copies they already keep.
   ...(process.env.NODE_ENV === "production" ? {} : { deploymentId: "dev-3" }),
   // Dev only: lets the local dev server work through a Cloudflare quick tunnel.
@@ -36,12 +38,14 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        // Onboarding consultation records voice answers: microphone allowed for this origin only.
-        source: "/(onboarding|dashboard/onboarding)/:path*",
+        // The courier's phone sends its position from the shop orders screen (order flow); voice
+        // answers in the order chat and the consultation. A page opened without a reload keeps the
+        // policy of the first one, so all of them have the same. This origin only.
+        source: "/(dashboard|login|open|order|onboarding)/:path*",
         headers: [
           {
             key: "Permissions-Policy",
-            value: "camera=(), microphone=(self), geolocation=(), payment=()",
+            value: "camera=(), microphone=(self), geolocation=(self), payment=()",
           },
         ],
       },

@@ -32,7 +32,7 @@ const CSS = "https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-g
 const STYLE = "https://tiles.openfreemap.org/styles/positron";
 const ZONE_COLORS = ["#18a058", "#f29d1b", "#e2622b"];
 let loading: Promise<Lib | null> | null = null;
-function loadLib(): Promise<Lib | null> {
+export function loadLib(): Promise<Lib | null> {
   const w = window as unknown as { maplibregl?: Lib };
   if (w.maplibregl) return Promise.resolve(w.maplibregl);
   if (loading) return loading;
@@ -81,6 +81,8 @@ function parse(href: string): Opts | null {
 function pin(src: string, size: number) {
   const d = document.createElement("div");
   d.className = "cms-map__pin";
+  // The library names every marker, and a name needs a role.
+  d.setAttribute("role", "img");
   d.style.width = d.style.height = `${size}px`;
   if (src && /^(\/|https?:)/.test(src)) {
     const img = document.createElement("img");
@@ -117,6 +119,22 @@ const loadGeo = (url: string) => {
   return geoCache.get(url)!;
 };
 
+// A map is heavy (about 1 MB and a busy processor), the page comes first: it starts with the
+// visitor's first move, or a few seconds after the page has loaded when nothing is touched.
+let calm: Promise<void> | null = null;
+const afterPage = () =>
+  (calm ??= new Promise((resolve) => {
+    const events = ["pointermove", "pointerdown", "touchstart", "keydown", "wheel", "scroll"];
+    const done = () => {
+      events.forEach((e) => removeEventListener(e, done));
+      resolve();
+    };
+    events.forEach((e) => addEventListener(e, done, { passive: true }));
+    const later = () => setTimeout(done, 4000);
+    if (document.readyState === "complete") later();
+    else addEventListener("load", later, { once: true });
+  }));
+
 export function mountMapWidgets(el: HTMLElement, signal: AbortSignal) {
   const maps: MapLike[] = [];
   const undo: (() => void)[] = [];
@@ -127,7 +145,7 @@ export function mountMapWidgets(el: HTMLElement, signal: AbortSignal) {
       (es) => {
         if (es.some((e) => e.isIntersecting)) {
           io.disconnect();
-          if (!signal.aborted) run();
+          void afterPage().then(() => !signal.aborted && run());
         }
       },
       { rootMargin: "300px" },

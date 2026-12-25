@@ -10,10 +10,13 @@ import path from "node:path";
 import { z } from "zod";
 import { withDoc } from "./doc-store";
 import { database, dataDirectory, StoreError } from "./server";
+import { accountPassword } from "./account-input";
 import { buildBrief, interview } from "./interview";
-import { aiComplete, aiEnabled } from "./ai";
+import { aiComplete, aiEnabled, aiTranscribe } from "./ai";
+import { checkRecording } from "./voice";
 import { notifyTeam } from "./notifications";
 import type { Identity } from "./access";
+import type { RegisteredCompany } from "./company-register";
 export type OrderStatus =
   | "interview" // client is answering questions
   | "submitted" // brief generated, waiting for client confirmation
@@ -70,12 +73,19 @@ export interface Order {
   siteId?: string;
   accountId?: string;
   designerId?: string;
+  // From the public company register, by the number the client entered.
+  register?: RegisteredCompany;
+  // The consultation of this website, and the task written from it once the client confirms.
+  onboardingId?: string;
+  task?: { text: string; at: string };
   tasks: OrderTask[];
   events: OrderEvent[];
   // Why the team has to step in (shown as a badge until resolved).
   needsAction?: string;
   // AI summary and site plan for the team, written after the interview (paid, optional).
   aiBrief?: { text: string; model: string; cost: number; createdAt: string };
+  // Voice answers turned into text (paid): how many, and their cost in USD.
+  voice?: { calls: number; cost: number };
 }
 type Store = { next: number; items: Order[] };
 const store = <T>(fn: (data: Store) => T | Promise<T>, write = true) =>
@@ -111,6 +121,9 @@ export const clientView = (order: Order) => ({
   dueAt: order.dueAt,
   siteId: order.siteId,
   createdAt: order.createdAt,
+  register: order.register,
+  // The client has a login of their own.
+  account: !!order.accountId,
 });
 export async function createOrder() {
   const token = randomBytes(24).toString("base64url");
@@ -190,6 +203,7 @@ export async function updateClientOrder(
         answers: order.answers,
         contact: order.contact,
         files: order.files,
+        company: order.register,
       });
       if (order.answers.features?.trim())
         order.needsAction = `Quote a custom block: ${order.answers.features.trim().slice(0, 200)}`;
@@ -208,6 +222,77 @@ export async function updateClientOrder(
       href: `/dashboard/orders/${submitted.id}`,
     });
   return view;
+}
+export const setOrderCompany = (id: string, token: string | null, company?: RegisteredCompany) =>
+  store((data) => {
+    const order = find(data, id);
+    checkToken(order, token);
+    if (!["interview", "submitted"].includes(order.status)) throw new StoreError("This brief is already confirmed.", 409);
+    order.register = company;
+    order.updatedAt = new Date().toISOString();
+    return clientView(order);
+  });
+// A client who already has an account added a website ("My companies"): the same kind of order.
+export const orderForWebsite = (input: Required<Pick<Order, "companyId" | "siteId" | "accountId">> & { business: string; contact: Order["contact"]; register?: RegisteredCompany }) =>
+  store((data) => {
+    const now = new Date().toISOString();
+    const { business, ...rest } = input;
+    const order: Order = {
+      ...rest,
+      id: randomUUID(),
+      number: data.next++,
+      // Opened with the account, not with a private link.
+      tokenHash: hash(randomBytes(24).toString("base64url")),
+      createdAt: now,
+      updatedAt: now,
+      status: "confirmed",
+      answers: { business },
+      files: [],
+      brief: "",
+      tasks: [],
+      events: [{ at: now, text: "Website added by the client in their account", by: "client" }],
+      needsAction: "Agree the package and hosting: the client added this website in the account.",
+    };
+    data.items.unshift(order);
+    return order;
+  });
+// The consultation is confirmed: its task goes to the order, and the team starts.
+export const setOrderTask = (id: string, text: string) =>
+  store((data) => {
+    const order = data.items.find((item) => item.id === id);
+    if (!order) return;
+    order.task = { text, at: new Date().toISOString() };
+    if (["submitted", "confirmed"].includes(order.status)) order.status = "in-progress";
+    order.needsAction = "The task is ready: check the draft and finish the website.";
+    event(order, "Consultation finished, task written", "client");
+  });
+export const setOrderLive = (id: string) =>
+  store((data) => {
+    const order = data.items.find((item) => item.id === id);
+    if (!order || order.status === "live") return;
+    order.status = "live";
+    event(order, "Website published", "system");
+  });
+// A voice answer turned into text, which the client checks before sending. Anyone can open an
+// order, so the number per order is limited (and per visitor in the route).
+const MAX_VOICE = 40;
+export async function transcribeAnswer(id: string, token: string | null, audio: Buffer) {
+  if (!aiEnabled()) throw new StoreError("Voice answers are not available right now. Please type your answer.", 503);
+  checkRecording(audio);
+  await store((data) => {
+    const order = find(data, id);
+    checkToken(order, token);
+    if (order.status !== "interview") throw new StoreError("This brief is already prepared.", 409);
+    const calls = order.voice?.calls ?? 0;
+    if (calls >= MAX_VOICE) throw new StoreError("Too many recordings. Please type your answer.", 429);
+    order.voice = { calls: calls + 1, cost: order.voice?.cost ?? 0 };
+  });
+  const result = await aiTranscribe({ audio, format: "wav" });
+  await store((data) => {
+    const voice = find(data, id).voice!;
+    voice.cost = Math.round((voice.cost + result.cost) * 1e6) / 1e6;
+  });
+  return result.text;
 }
 // Writes the AI summary of a submitted order for the team. Never throws: the plain
 // brief always exists, AI is an extra.
@@ -240,6 +325,8 @@ export const confirmInput = z
   .object({
     plan: z.enum(["monthly", "yearly"]),
     pack: z.enum(["standard", "designer"]),
+    // The client's own account, made together with the order.
+    password: accountPassword.optional(),
   })
   .strict();
 // Client confirms the brief and chooses a plan. Website creation and invoices are
@@ -270,7 +357,7 @@ export async function confirmClientOrder(
 }
 export async function linkOrder(
   id: string,
-  patch: Partial<Pick<Order, "companyId" | "siteId" | "accountId">>,
+  patch: Partial<Pick<Order, "companyId" | "siteId" | "accountId" | "onboardingId">>,
   text: string,
 ) {
   return store((data) => {
